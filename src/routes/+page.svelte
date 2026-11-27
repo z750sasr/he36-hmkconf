@@ -87,7 +87,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
           bindings, adjust actuation points, enable Rapid Trigger, and more.
         </p>
         <div class="mt-6 flex items-center justify-center gap-4">
-          <Button onclick={handleConnect} disabled={!ready || connecting} size="lg">
+          <Button
+            onclick={handleConnect}
+            disabled={!ready || connecting}
+            size="lg"
+          >
             <CableIcon />
             {connecting ? "Connecting…" : "Connect Keyboard"}
           </Button>

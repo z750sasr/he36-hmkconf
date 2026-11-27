@@ -270,6 +270,7 @@
     {/if}
     {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
   </div>
-    {#if !busy}<a href={resolve("/")} class="w-fit text-sm underline">Back to configurator</a
+  {#if !busy}<a href={resolve("/")} class="w-fit text-sm underline"
+      >Back to configurator</a
     >{/if}
 </main>

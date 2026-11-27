@@ -30,8 +30,18 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     name="description"
     content="A web-based configurator for libhmk keyboards"
   />
-  <link rel="icon" href={asset("/favicon.ico")} type="image/x-icon" sizes="48x48" />
-  <link rel="icon" href={asset("/icon0.svg")} type="image/svg+xml" sizes="any" />
+  <link
+    rel="icon"
+    href={asset("/favicon.ico")}
+    type="image/x-icon"
+    sizes="48x48"
+  />
+  <link
+    rel="icon"
+    href={asset("/icon0.svg")}
+    type="image/svg+xml"
+    sizes="any"
+  />
   <link rel="icon" href={asset("/icon1.png")} type="image/png" sizes="96x96" />
   <link
     rel="apple-touch-icon"

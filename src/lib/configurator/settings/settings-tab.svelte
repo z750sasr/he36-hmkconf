@@ -22,11 +22,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import * as Dialog from "$lib/components/ui/dialog"
   import * as Select from "$lib/components/ui/select"
   import { keyboardContext } from "$lib/keyboard"
+  import { isFeatureAvailable } from "$lib/libhmk"
   import {
     he36PollingRates,
     type HE36PollingRate,
   } from "$lib/libhmk/commands/he36-polling"
-  import { isFeatureAvailable } from "$lib/libhmk"
   import { cn, type WithoutChildren } from "$lib/utils"
   import { resource } from "runed"
   import { toast } from "svelte-sonner"
