@@ -21,6 +21,7 @@ import {
   defaultAdvancedKey,
   type HMK_AdvancedKey,
 } from "$lib/libhmk/advanced-keys"
+import type { RGB } from "$lib/libhmk/commands/he36-led"
 import { HMK_GamepadButton, type HMK_GamepadOptions } from "$lib/libhmk/gamepad"
 import { defaultMacroNode, type HMK_MacroNode } from "$lib/libhmk/macro"
 import type {
@@ -29,6 +30,7 @@ import type {
   GetAdvancedKeysParams,
   GetGamepadButtonsParams,
   GetGamepadOptionsParams,
+  GetHE36LedColorsParams,
   GetKeymapParams,
   GetMacrosParams,
   GetTickRateParams,
@@ -38,6 +40,7 @@ import type {
   SetAdvancedKeysParams,
   SetGamepadButtonsParams,
   SetGamepadOptionsParams,
+  SetHE36LedColorsParams,
   SetKeymapParams,
   SetMacrosParams,
   SetOptionsParams,
@@ -61,6 +64,8 @@ type DemoKeyboardProfileState = {
   macros: HMK_MacroNode[]
   gamepadButtons: number[]
   gamepadOptions: HMK_GamepadOptions
+  ledKeys: RGB[]
+  ledBar: RGB[]
   tickRate: number
 }
 
@@ -78,6 +83,8 @@ function defaultProfile(profile: number): DemoKeyboardProfileState {
       squareJoystick: false,
       snappyJoystick: true,
     },
+    ledKeys: Array(numKeys).fill([24, 24, 24]),
+    ledBar: Array(5).fill([32, 0, 0]),
     tickRate: DEFAULT_TICK_RATE,
   }
 }
@@ -179,6 +186,19 @@ export class DemoKeyboard implements Keyboard {
   }
   async setGamepadOptions({ profile, data }: SetGamepadOptionsParams) {
     this.#state.profiles[profile].gamepadOptions = data
+  }
+  async getHE36LedColors({ profile, zone }: GetHE36LedColorsParams) {
+    return this.#state.profiles[profile][zone === "keys" ? "ledKeys" : "ledBar"]
+  }
+  async setHE36LedColors({
+    profile,
+    zone,
+    offset,
+    colors,
+  }: SetHE36LedColorsParams) {
+    const palette =
+      this.#state.profiles[profile][zone === "keys" ? "ledKeys" : "ledBar"]
+    for (let i = 0; i < colors.length; i++) palette[offset + i] = colors[i]
   }
   async getTickRate({ profile }: GetTickRateParams) {
     return this.#state.profiles[profile].tickRate

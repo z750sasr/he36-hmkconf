@@ -28,6 +28,7 @@ import {
   calibrationQueryContext,
 } from "./calibration.query.svelte"
 import { GamepadQuery, gamepadQueryContext } from "./gamepad-query.svelte"
+import { HE36LedQuery, he36LedQueryContext } from "./he36-led-query.svelte"
 import { KeymapQuery, keymapQueryContext } from "./keymap-query.svelte"
 import { MacrosQuery, macrosQueryContext } from "./macros-query.svelte"
 import { OptionsQuery, optionsQueryContext } from "./options-query.svelte"
@@ -63,6 +64,7 @@ export function setConfiguratorQueryContext() {
   advancedKeysQueryContext.set(new AdvancedKeysQuery())
   macrosQueryContext.set(new MacrosQuery())
   gamepadQueryContext.set(new GamepadQuery())
+  he36LedQueryContext.set(new HE36LedQuery())
   tickRateQueryContext.set(new TickRateQuery())
   // Profile query depends on all other queries.
   profileQueryContext.set(new ProfileQuery())

@@ -18,6 +18,7 @@ import type { HMK_AnalogInfo } from "$lib/libhmk/commands"
 import { Context, resource, type ResourceReturn } from "runed"
 
 const ANALOG_INFO_REFETCH_INTERVAL = 1000 / 30
+const HE36_ANALOG_INFO_REFETCH_INTERVAL = 500
 
 export class AnalogInfoQuery {
   analogInfo: ResourceReturn<HMK_AnalogInfo[]>
@@ -28,12 +29,17 @@ export class AnalogInfoQuery {
   constructor() {
     this.analogInfo = resource(
       () => this.enabled,
-      async (enabled) => {
+      async (enabled, _, { signal }) => {
         if (!enabled) return this.analogInfo.current
         const ret = await this.#keyboard.analogInfo()
+        signal.throwIfAborted()
         setTimeout(
-          () => this.analogInfo.refetch(),
-          ANALOG_INFO_REFETCH_INTERVAL,
+          () => {
+            if (!signal.aborted && this.enabled) this.analogInfo.refetch()
+          },
+          this.#keyboard.metadata.he36LedConfig
+            ? HE36_ANALOG_INFO_REFETCH_INTERVAL
+            : ANALOG_INFO_REFETCH_INTERVAL,
         )
         return ret
       },

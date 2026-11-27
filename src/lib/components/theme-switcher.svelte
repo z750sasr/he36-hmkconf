@@ -14,16 +14,18 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 
 <script lang="ts">
-  import { MoonIcon, SunIcon } from "@lucide/svelte"
+  import MoonIcon from "@lucide/svelte/icons/moon"
+  import SunIcon from "@lucide/svelte/icons/sun"
   import { resetMode, setMode } from "mode-watcher"
   import { buttonVariants } from "./ui/button"
-  import * as DropdownMenu from "./ui/dropdown-menu"
+  import MenuContent from "./ui/dropdown-menu/dropdown-menu-content.svelte"
+  import MenuItem from "./ui/dropdown-menu/dropdown-menu-item.svelte"
+  import MenuTrigger from "./ui/dropdown-menu/dropdown-menu-trigger.svelte"
+  import Menu from "./ui/dropdown-menu/dropdown-menu.svelte"
 </script>
 
-<DropdownMenu.Root>
-  <DropdownMenu.Trigger
-    class={buttonVariants({ variant: "outline", size: "icon" })}
-  >
+<Menu>
+  <MenuTrigger class={buttonVariants({ variant: "outline", size: "icon" })}>
     <SunIcon
       class="h-[1.2rem] w-[1.2rem] scale-100 rotate-0 !transition-all dark:scale-0 dark:-rotate-90"
     />
@@ -31,11 +33,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       class="absolute h-[1.2rem] w-[1.2rem] scale-0 rotate-90 !transition-all dark:scale-100 dark:rotate-0"
     />
     <span class="sr-only">Toggle theme</span>
-  </DropdownMenu.Trigger>
-  <DropdownMenu.Content align="end">
-    <DropdownMenu.Item onclick={() => setMode("light")}>Light</DropdownMenu.Item
-    >
-    <DropdownMenu.Item onclick={() => setMode("dark")}>Dark</DropdownMenu.Item>
-    <DropdownMenu.Item onclick={() => resetMode()}>System</DropdownMenu.Item>
-  </DropdownMenu.Content>
-</DropdownMenu.Root>
+  </MenuTrigger>
+  <MenuContent align="end">
+    <MenuItem onclick={() => setMode("light")}>Light</MenuItem>
+    <MenuItem onclick={() => setMode("dark")}>Dark</MenuItem>
+    <MenuItem onclick={() => resetMode()}>System</MenuItem>
+  </MenuContent>
+</Menu>

@@ -14,11 +14,8 @@
  */
 
 import { displayUInt16 } from "$lib/integer"
-import {
-  HMK_DEVICE_USAGE_ID,
-  HMK_DEVICE_USAGE_PAGE,
-  HMK_FIRMWARE_MIN_VERSION,
-} from "$lib/libhmk"
+import { HMK_FIRMWARE_MIN_VERSION } from "$lib/libhmk"
+import { HMK_Command } from "$lib/libhmk/commands"
 import {
   getActuationMap,
   setActuationMap,
@@ -45,6 +42,23 @@ import {
   getGamepadOptions,
   setGamepadOptions,
 } from "$lib/libhmk/commands/gamepad-options"
+import {
+  getHE36LedColors,
+  getHE36ScanStats,
+  he36ActivateProfile,
+  he36InputSuppression,
+  he36MouseSpeed,
+  he36ProfileName,
+  he36RgbEffect,
+  saveHE36Settings,
+  setHE36LedColors,
+  type HE36LedZone,
+  type HE36RgbEffect,
+} from "$lib/libhmk/commands/he36-led"
+import {
+  he36Polling,
+  type HE36PollingRate,
+} from "$lib/libhmk/commands/he36-polling"
 import { getKeymap, setKeymap } from "$lib/libhmk/commands/keymap"
 import { getMacros, setMacros } from "$lib/libhmk/commands/macros"
 import { getMetadata } from "$lib/libhmk/commands/metadata"
@@ -57,13 +71,14 @@ import {
 import { reboot } from "$lib/libhmk/commands/reboot"
 import { getSerial } from "$lib/libhmk/commands/serial"
 import { getTickRate, setTickRate } from "$lib/libhmk/commands/tick-rate"
-import { displayVersion, isWebHIDSSupported } from "$lib/utils"
+import { displayVersion } from "$lib/utils"
 import type {
   DuplicateProfileParams,
   GetActuationMapParams,
   GetAdvancedKeysParams,
   GetGamepadButtonsParams,
   GetGamepadOptionsParams,
+  GetHE36LedColorsParams,
   GetKeymapParams,
   GetMacrosParams,
   GetTickRateParams,
@@ -74,6 +89,7 @@ import type {
   SetCalibrationParams,
   SetGamepadButtonsParams,
   SetGamepadOptionsParams,
+  SetHE36LedColorsParams,
   SetKeymapParams,
   SetMacrosParams,
   SetOptionsParams,
@@ -110,17 +126,32 @@ class HMKKeyboard implements Keyboard {
     this.metadata = metadata
     this.commander = commander
     this.onDisconnect = onDisconnect
+    navigator.hid.addEventListener("disconnect", this.#handleDisconnect)
   }
 
-  async disconnect() {
-    await this.commander.clear()
-    await this.commander.hidDevice.close()
-    this.onDisconnect?.(this)
+  #handleDisconnect = (event: HIDConnectionEvent) => {
+    if (event.device === this.commander.hidDevice) {
+      void this.disconnect().catch(console.error)
+    }
   }
-  async forget() {
-    await this.commander.clear()
-    await this.commander.hidDevice.forget()
-    this.onDisconnect?.(this)
+
+  async #closeConnection(forgetPermission: boolean) {
+    navigator.hid.removeEventListener("disconnect", this.#handleDisconnect)
+    try {
+      await this.commander.clear()
+      if (this.commander.hidDevice.opened) {
+        await this.commander.hidDevice.close()
+      }
+      if (forgetPermission) await this.commander.hidDevice.forget()
+    } finally {
+      this.onDisconnect?.(this)
+    }
+  }
+  disconnect() {
+    return this.#closeConnection(false)
+  }
+  forget() {
+    return this.#closeConnection(true)
   }
 
   reboot() {
@@ -199,6 +230,96 @@ class HMKKeyboard implements Keyboard {
   setGamepadOptions(params: SetGamepadOptionsParams) {
     return setGamepadOptions(this.commander, params)
   }
+  saveOnboardSettings() {
+    if (!this.metadata.he36PersistentSettings) {
+      throw new Error("This keyboard does not support onboard save.")
+    }
+    return saveHE36Settings(this.commander)
+  }
+  getHE36LedColors({ profile, zone, layer = 0 }: GetHE36LedColorsParams) {
+    if (!this.metadata.he36LedConfig) {
+      throw new Error("This keyboard does not support HE36 LED configuration")
+    }
+    return getHE36LedColors(this.commander, zone, profile, layer)
+  }
+
+  he36RgbEffect(profile: number, zone: HE36LedZone, effect?: HE36RgbEffect) {
+    return he36RgbEffect(this.commander, profile, zone, effect)
+  }
+
+  he36ProfileName(profile: number, name?: string) {
+    return he36ProfileName(this.commander, profile, name)
+  }
+
+  he36ActivateProfile(profile: number) {
+    return he36ActivateProfile(this.commander, profile)
+  }
+
+  he36InputSuppression(enabled?: boolean) {
+    return he36InputSuppression(this.commander, enabled)
+  }
+  setHE36LedColors({
+    profile,
+    zone,
+    offset,
+    colors,
+    layer = 0,
+  }: SetHE36LedColorsParams) {
+    if (!this.metadata.he36LedConfig) {
+      throw new Error("This keyboard does not support HE36 LED configuration")
+    }
+    return setHE36LedColors(
+      this.commander,
+      zone,
+      profile,
+      offset,
+      colors,
+      layer,
+    )
+  }
+  getMouseSpeed(profile: number) {
+    return he36MouseSpeed(this.commander, profile)
+  }
+  setMouseSpeed(profile: number, speed: number) {
+    return he36MouseSpeed(this.commander, profile, speed)
+  }
+  getScanStats() {
+    return getHE36ScanStats(this.commander)
+  }
+  async calibrationThreshold(key: number, span?: number) {
+    const max = (1 << this.metadata.adcResolution) - 1
+    if (
+      !this.metadata.he36Foundation ||
+      !Number.isInteger(key) ||
+      key < 0 ||
+      key >= this.metadata.numKeys ||
+      (span !== undefined &&
+        (!Number.isInteger(span) || span < 0 || span > max))
+    )
+      throw new Error("Invalid HE36 calibration threshold.")
+    const response = await this.commander.sendCommand({
+      command: HMK_Command.HE36_CALIBRATION_THRESHOLD,
+      payload: span === undefined ? [0, key] : [1, key, span & 255, span >> 8],
+    })
+    if (response.getUint8(0) || response.getUint8(1) !== key)
+      throw new Error("Keyboard rejected the threshold.")
+    const saved = response.getUint16(2, true)
+    return saved & 0x8000 ? saved & max : 0
+  }
+
+  async enterRecovery() {
+    if (!this.metadata.he36Foundation)
+      throw new Error("Recovery is unavailable.")
+    const response = await this.commander.sendCommand({
+      command: HMK_Command.HE36_ENTER_RECOVERY,
+    })
+    if (response.getUint8(0))
+      throw new Error("Keyboard rejected recovery mode.")
+  }
+
+  usbPolling(rate?: HE36PollingRate) {
+    return he36Polling(this.commander, rate)
+  }
   getMacros(params: GetMacrosParams) {
     return getMacros(this.version, this.commander, this.metadata, params)
   }
@@ -208,36 +329,13 @@ class HMKKeyboard implements Keyboard {
 }
 
 export async function connect(
+  device: HIDDevice,
   onDisconnect?: (keyboard: Keyboard) => void,
-): Promise<Keyboard | null> {
-  if (!isWebHIDSSupported()) {
-    throw new Error("WebHID is not supported in this browser.")
-  }
-
-  const devices = (await navigator.hid.getDevices()).filter(
-    (device) =>
-      device.collections[0].usagePage === HMK_DEVICE_USAGE_PAGE &&
-      device.collections[0].usage === HMK_DEVICE_USAGE_ID,
-  )
-
-  if (devices.length === 0) {
-    devices.push(
-      ...(await navigator.hid.requestDevice({
-        filters: [
-          { usagePage: HMK_DEVICE_USAGE_PAGE, usage: HMK_DEVICE_USAGE_ID },
-        ],
-      })),
-    )
-  }
-
-  if (devices.length === 0) return null
-
-  const commander = new Commander(devices[0])
-  if (!commander.hidDevice.opened) {
-    await commander.hidDevice.open()
-  }
-
+): Promise<Keyboard> {
+  const commander = new Commander(device)
   try {
+    if (!device.opened) await device.open()
+
     const version = await firmwareVersion(commander)
     if (version < HMK_FIRMWARE_MIN_VERSION) {
       throw new Error(
@@ -247,24 +345,16 @@ export async function connect(
 
     const serial = await getSerial(commander)
     const metadata = await getMetadata(commander)
-    const keyboard = new HMKKeyboard({
+    return new HMKKeyboard({
       id: `${displayUInt16(commander.hidDevice.vendorId)}-${displayUInt16(commander.hidDevice.productId)}-${serial}`,
       version,
       metadata,
       commander,
       onDisconnect,
     })
-
-    navigator.hid.addEventListener("disconnect", async function handler() {
-      navigator.hid.removeEventListener("disconnect", handler)
-      await keyboard.disconnect()
-    })
-
-    return keyboard
   } catch (err) {
     await commander.clear()
-    await commander.hidDevice.forget()
-
+    if (device.opened) await device.close().catch(console.error)
     throw err
   }
 }

@@ -32,6 +32,7 @@ const PROFILE_REFETCH_INTERVAL = 1000
 
 export class ProfileQuery {
   profile: ResourceReturn<number>
+  names: ResourceReturn<string[]>
 
   #keyboard = keyboardContext.get()
   #profile = $derived(globalStateContext.get().profile)
@@ -53,6 +54,46 @@ export class ProfileQuery {
         return ret
       },
     )
+    this.names = resource(
+      () => this.#keyboard.metadata.he36ProfileNames,
+      async (enabled, _, { signal }) => {
+        if (!enabled) return []
+        const names = await Promise.all(
+          Array.from(
+            { length: this.#keyboard.metadata.numProfiles },
+            (_, i) => this.#keyboard.he36ProfileName?.(i) ?? "",
+          ),
+        )
+        signal.throwIfAborted()
+        return names
+      },
+    )
+  }
+
+  nameFor(profile: number) {
+    return (
+      this.names.current?.[profile] ||
+      `Profile ${profile + Number(this.#keyboard.metadata.he36ProfileNames)}`
+    )
+  }
+
+  async rename(profile: number, name: string) {
+    if (!this.#keyboard.he36ProfileName)
+      throw new Error("Profile names are unavailable.")
+    const confirmed = await this.#keyboard.he36ProfileName(profile, name)
+    if (!this.names.current) {
+      await this.names.refetch()
+      return
+    }
+    this.names.mutate(
+      this.names.current.map((value, i) => (i === profile ? confirmed : value)),
+    )
+  }
+
+  async activate(profile: number) {
+    if (!this.#keyboard.he36ActivateProfile)
+      throw new Error("Profile activation is unavailable.")
+    this.profile.mutate(await this.#keyboard.he36ActivateProfile(profile))
   }
 
   #refetchProfile() {
@@ -64,14 +105,16 @@ export class ProfileQuery {
     this.#tickRateQuery.tickRate.refetch()
   }
 
-  factoryReset() {
-    this.#keyboard.factoryReset()
+  async factoryReset() {
+    await this.#keyboard.factoryReset()
+    if (this.#keyboard.metadata.he36ProfileNames) this.names.refetch()
     this.#refetchProfile()
     this.#calibrationQuery.calibration.refetch()
     this.#optionsQuery.options.refetch()
   }
-  resetProfile({ profile }: ResetProfileParams) {
-    this.#keyboard.resetProfile({ profile })
+  async resetProfile({ profile }: ResetProfileParams) {
+    await this.#keyboard.resetProfile({ profile })
+    if (this.#keyboard.metadata.he36ProfileNames) this.names.refetch()
     if (this.#profile === profile) {
       this.#refetchProfile()
     }

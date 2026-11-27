@@ -21,7 +21,7 @@ import type {
 } from "$lib/keyboard"
 import type { Commander } from "$lib/keyboard/commander"
 import type { KeyboardMetadata } from "$lib/keyboard/metadata"
-import { isFeatureAvailable } from "$lib/utils"
+import { isFeatureAvailable } from "$lib/libhmk"
 import { HMK_Command } from "."
 import { HMK_AKType, type HMK_AdvancedKey } from "../advanced-keys"
 
@@ -75,6 +75,12 @@ export async function getAdvancedKeys(
         payload: [profile, i & 0xff, (i >> 8) & 0xff],
       })
       const numBytes = view.getUint8(0)
+      if (
+        numBytes === 0 ||
+        numBytes > Math.min(view.byteLength - 1, totalBytes - i)
+      ) {
+        throw new Error("Invalid advanced key response length.")
+      }
       buffer.set(new Uint8Array(view.buffer, 1, numBytes), i)
       i += numBytes
     }

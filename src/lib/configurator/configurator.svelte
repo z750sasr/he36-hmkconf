@@ -27,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const performanceTab = import("./performance/performance-tab.svelte")
   const advancedKeysTab = import("./advanced-keys/advanced-keys-tab.svelte")
   const gamepadTab = import("./gamepad/gamepad-tab.svelte")
+  const lightingTab = import("./lighting/lighting-tab.svelte")
   const calibrationTab = import("./calibration/calibration-tab.svelte")
   const settingsTab = import("./settings/settings-tab.svelte")
 
@@ -70,6 +71,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       {#snippet child({ props })}
         <GamepadTab {...props} />
       {/snippet}
+    </Tabs.Content>
+  {/await}
+  {#await lightingTab then { default: LightingTab }}
+    <Tabs.Content value="lighting" class="flex-1">
+      <LightingTab />
     </Tabs.Content>
   {/await}
   {#await calibrationTab then { default: CalibrationTab }}

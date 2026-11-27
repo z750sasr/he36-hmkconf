@@ -13,15 +13,14 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import {
-  CrosshairIcon,
-  Gamepad2Icon,
-  GaugeIcon,
-  Grid2x2Icon,
-  PencilIcon,
-  SettingsIcon,
-  SquareChevronUpIcon,
-} from "@lucide/svelte"
+import CrosshairIcon from "@lucide/svelte/icons/crosshair"
+import Gamepad2Icon from "@lucide/svelte/icons/gamepad-2"
+import GaugeIcon from "@lucide/svelte/icons/gauge"
+import Grid2x2Icon from "@lucide/svelte/icons/grid-2x2"
+import LightbulbIcon from "@lucide/svelte/icons/lightbulb"
+import PencilIcon from "@lucide/svelte/icons/pencil"
+import SettingsIcon from "@lucide/svelte/icons/settings"
+import SquareChevronUpIcon from "@lucide/svelte/icons/square-chevron-up"
 import type { Component } from "svelte"
 import type { ConfiguratorTabs } from "../context.svelte"
 
@@ -34,6 +33,7 @@ export type SidebarTabGroup = {
     label: string
     value: ConfiguratorTabs
     icon: Component
+    requiresHE36LedConfig?: boolean
   }[]
 }
 
@@ -53,6 +53,12 @@ export const sidebarTabGroups: SidebarTabGroup[] = [
         icon: SquareChevronUpIcon,
       },
       { label: "Gamepad", value: "gamepad", icon: Gamepad2Icon },
+      {
+        label: "Lighting",
+        value: "lighting",
+        icon: LightbulbIcon,
+        requiresHE36LedConfig: true,
+      },
       { label: "Calibration", value: "calibration", icon: CrosshairIcon },
     ],
   },

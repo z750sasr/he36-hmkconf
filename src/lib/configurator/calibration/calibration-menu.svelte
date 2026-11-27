@@ -20,17 +20,26 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import Switch from "$lib/components/switch.svelte"
   import { Button } from "$lib/components/ui/button"
   import { keyboardContext } from "$lib/keyboard"
-  import { isFeatureAvailable } from "$lib/utils"
+  import { isFeatureAvailable } from "$lib/libhmk"
+  import { resource } from "runed"
   import { toast } from "svelte-sonner"
+  import { globalStateContext } from "../context.svelte"
   import { analogInfoQueryContext } from "../queries/analog-info-query.svelte"
   import { calibrationQueryContext } from "../queries/calibration.query.svelte"
   import { optionsQueryContext } from "../queries/options-query.svelte"
+  import KeyThreshold from "./key-threshold.svelte"
 
   const keyboard = keyboardContext.get()
   const {
     demo,
     version,
-    metadata: { adcResolution },
+    metadata: {
+      adcResolution,
+      he36LedConfig,
+      he36ScanStats,
+      he36InputSuppression,
+      he36ProfileNames,
+    },
   } = keyboard
 
   const analogInfoQuery = analogInfoQueryContext.get()
@@ -38,10 +47,111 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const optionsQuery = optionsQueryContext.get()
   const { current: calibration } = $derived(calibrationQuery.calibration)
   const { current: options } = $derived(optionsQuery.options)
+  const globalState = globalStateContext.get()
+  const adcMax = (1 << adcResolution) - 1
+  const restScale = (value: number) => (he36LedConfig ? adcMax - value : value)
+  let scanStats = $state<{
+    hz: number
+    errors: number
+    slowProfile: boolean
+  } | null>(null)
+  let changingSuppression = $state(false)
+  const suppression = resource(
+    () => globalState.tab === "calibration" && he36InputSuppression,
+    async (active, _, { signal }) => {
+      if (!active) return
+      const enabled = await keyboard.he36InputSuppression?.()
+      signal.throwIfAborted()
+      return enabled
+    },
+  )
+
+  async function changeSuppression(enabled: boolean) {
+    if (changingSuppression || !keyboard.he36InputSuppression) return
+    changingSuppression = true
+    try {
+      suppression.mutate(await keyboard.he36InputSuppression(enabled))
+    } catch (error) {
+      toast.error(String(error))
+      await suppression.refetch()
+    } finally {
+      changingSuppression = false
+    }
+  }
+
+  $effect(() => {
+    if (
+      !he36ScanStats ||
+      !keyboard.getScanStats ||
+      globalState.tab !== "calibration"
+    )
+      return
+    let active = true
+    let pending = false
+    async function refresh() {
+      if (pending) return
+      pending = true
+      try {
+        const stats = await keyboard.getScanStats?.()
+        if (active && stats) scanStats = stats
+      } catch {
+        if (active) scanStats = null
+      } finally {
+        pending = false
+      }
+    }
+    void refresh()
+    const interval = setInterval(refresh, 2000)
+    return () => {
+      active = false
+      clearInterval(interval)
+    }
+  })
 </script>
 
 <div class="grid size-full grid-cols-[minmax(0,1fr)_24rem]">
   <FixedScrollArea class="flex flex-col gap-4 p-4">
+    {#if he36InputSuppression}
+      <Switch
+        id="suppress-keyboard-input"
+        title="Suppress host input"
+        description="Pause keyboard, mouse, media, and gamepad input. Hall readings and WebHID controls stay active."
+        bind:checked={
+          () => suppression.current ?? false,
+          (enabled) => void changeSuppression(enabled)
+        }
+        disabled={demo ||
+          changingSuppression ||
+          suppression.current === undefined}
+      />
+      {#if suppression.error}
+        <Button
+          class="w-fit"
+          variant="outline"
+          size="sm"
+          onclick={() => suppression.refetch()}
+        >
+          Retry input suppression
+        </Button>
+      {/if}
+    {/if}
+    {#if he36ScanStats}
+      <p class="text-sm">
+        Full 36-key scan rate: {scanStats?.hz ? `${scanStats.hz} Hz` : "—"}
+        {#if scanStats}
+          <span class="text-muted-foreground">
+            · ADC stalls since boot: {scanStats.errors}</span
+          >
+        {/if}
+      </p>
+      {#if he36ProfileNames && scanStats}
+        <p class="text-sm text-muted-foreground">
+          Active key configuration · {scanStats.slowProfile
+            ? "Slow flash"
+            : "RAM"}
+        </p>
+      {/if}
+    {/if}
     {#if !isFeatureAvailable("saveCalibrationThreshold", version)}
       <Switch
         bind:checked={
@@ -60,22 +170,26 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     {/if}
     <CommitSlider
       bind:committed={
-        () => calibration?.initialRestValue ?? 0,
+        () => (calibration ? restScale(calibration.initialRestValue) : 0),
         (v) =>
           calibration &&
           calibrationQuery.set({
             data: {
               ...calibration,
-              initialRestValue: v,
+              initialRestValue: restScale(v),
             },
           })
       }
-      description="The initial noise floor represents the estimated analog value when a key is at rest. It should be set slightly higher than the actual analog readings of all keys in their resting position to prevent deadzones. Recalibrate the keyboard to apply changes. This setting applies globally across all profiles."
+      description={he36LedConfig
+        ? "Starting estimate on the physical ADC scale. A press lowers the reading. Set the estimate slightly below the resting readings, then recalibrate."
+        : "Set the estimate slightly above the resting readings, then recalibrate."}
       disabled={demo || !calibration}
       min={0}
-      max={(1 << adcResolution) - 1}
+      max={adcMax}
       step={10}
-      title="Initial Noise Floor"
+      title={he36LedConfig
+        ? "Initial rest estimate (ADC)"
+        : "Initial Noise Floor"}
     />
     <CommitSlider
       bind:committed={
@@ -97,6 +211,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       step={10}
       title="Initial Bottom Out Threshold"
     />
+    {#if keyboard.metadata.he36Foundation}
+      <KeyThreshold />
+    {/if}
     <div class="flex gap-2">
       <Button
         disabled={demo}
