@@ -23,6 +23,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import { Button } from "$lib/components/ui/button"
   import type { Keyboard } from "$lib/keyboard"
   import { selectHMKDevice } from "$lib/keyboard/device"
+  import { onMount } from "svelte"
   import { toast } from "svelte-sonner"
 
   let keyboard: Keyboard | null = $state(null)
@@ -32,7 +33,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   let connecting = $state(false)
   let connectionMessage = $state("")
 
-  $effect(() => {
+  onMount(() => {
     ready = true
   })
 
