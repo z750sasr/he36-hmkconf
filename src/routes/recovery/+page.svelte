@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from "$app/paths"
   import { Button } from "$lib/components/ui/button"
   import { Commander } from "$lib/keyboard/commander"
   import { HMK_Command } from "$lib/libhmk/commands"
@@ -269,6 +270,6 @@
     {/if}
     {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
   </div>
-  {#if !busy}<a href="/" class="w-fit text-sm underline">Back to configurator</a
+    {#if !busy}<a href={resolve("/")} class="w-fit text-sm underline">Back to configurator</a
     >{/if}
 </main>

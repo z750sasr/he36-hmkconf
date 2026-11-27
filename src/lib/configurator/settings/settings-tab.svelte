@@ -15,6 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 <script lang="ts">
   import { goto } from "$app/navigation"
+  import { resolve } from "$app/paths"
   import FixedScrollArea from "$lib/components/fixed-scroll-area.svelte"
   import Switch from "$lib/components/switch.svelte"
   import { Button } from "$lib/components/ui/button"
@@ -66,7 +67,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     startingRecovery = true
     try {
       await keyboard.enterRecovery()
-      await goto("/recovery")
+      await goto(resolve("/recovery"))
     } catch (reason) {
       toast.error(String(reason))
       startingRecovery = false

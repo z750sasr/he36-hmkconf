@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down"
   import KeyboardIcon from "@lucide/svelte/icons/keyboard"
   import LogOutIcon from "@lucide/svelte/icons/log-out"
+  import { resolve } from "$app/paths"
   import keyboardBlack from "$lib/assets/EPOMAKERHE30_black.webp"
   import keyboardWhite from "$lib/assets/EPOMAKERHE30_white.webp"
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu"
@@ -77,7 +78,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
         {#if demo}
           <DropdownMenu.Item class="gap-2 p-2">
             {#snippet child({ props })}
-              <a href="/" {...props}>
+              <a href={resolve("/")} {...props}>
                 <LogOutIcon class="size-4" />
                 Exit Demo
               </a>

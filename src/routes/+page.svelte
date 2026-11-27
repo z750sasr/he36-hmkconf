@@ -16,6 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 <script lang="ts">
   import CableIcon from "@lucide/svelte/icons/cable"
   import ShapesIcon from "@lucide/svelte/icons/shapes"
+  import { resolve } from "$app/paths"
   import screenshotDark from "$lib/assets/screenshot-dark.png"
   import screenshot from "$lib/assets/screenshot.png"
   import Footer from "$lib/components/footer.svelte"
@@ -90,13 +91,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
             <CableIcon />
             {connecting ? "Connecting…" : "Connect Keyboard"}
           </Button>
-          <Button href="/demo" size="lg" variant="outline">
+          <Button href={resolve("/demo")} size="lg" variant="outline">
             <ShapesIcon /> Try Demo
           </Button>
         </div>
         <a
           class="mt-4 inline-block text-sm text-muted-foreground underline"
-          href="/recovery">HE36 USB recovery</a
+          href={resolve("/recovery")}>HE36 USB recovery</a
         >
         <p
           aria-live="polite"
