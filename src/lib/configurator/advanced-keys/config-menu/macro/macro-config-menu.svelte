@@ -70,9 +70,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   let dropIndex = $state<number | null>(null)
 
   // The device accepts contiguous writes. Keep nodes outside the edited range.
-  function writeNodes(edits: Map<number, HMK_MacroNode>) {
-    const offset = Math.min(...edits.keys())
-    const end = Math.max(...edits.keys())
+  function writeNodes(edits: [number, HMK_MacroNode][]) {
+    const ids = edits.map(([id]) => id)
+    const offset = Math.min(...ids)
+    const end = Math.max(...ids)
     const data = macros.slice(offset, end + 1)
     for (const [id, node] of edits) data[id - offset] = node
     return macrosQuery.set({ offset, data }, true)
@@ -102,9 +103,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     const successor =
       predecessor === undefined ? HMK_MACRO_NODE_NONE : macros[predecessor].next
     const ids = emptyMacroNodes.slice(0, nodes.length)
-    const edits = new Map(
-      ids.map((id, i) => [id, { ...nodes[i], next: ids[i + 1] ?? successor }]),
-    )
+    const edits = ids.map<[number, HMK_MacroNode]>((id, i) => [
+      id,
+      { ...nodes[i], next: ids[i + 1] ?? successor },
+    ])
     await writeNodes(edits)
     if (globalState.profile !== profile)
       throw new Error(
@@ -144,10 +146,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       const [moved] = order.splice(from, 1)
       order.splice(to, 0, moved)
       const selection = macroNodeId === null ? -1 : order.indexOf(macroNodeId)
-      const edits = new Map<number, HMK_MacroNode>()
+      const edits: [number, HMK_MacroNode][] = []
       for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
         const slot = macroSequence[i]
-        edits.set(slot, { ...macros[order[i]], next: macros[slot].next })
+        edits.push([slot, { ...macros[order[i]], next: macros[slot].next }])
       }
       await writeNodes(edits)
       if (selection >= 0)
