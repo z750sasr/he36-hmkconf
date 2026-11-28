@@ -61,3 +61,21 @@ export const mouseKeycodes = [
   Keycode.SP_MOUSE_BUTTON_4,
   Keycode.SP_MOUSE_BUTTON_5,
 ]
+
+const movement = [
+  [Keycode.SP_MOUSE_MOVE_UP, "Up"],
+  [Keycode.SP_MOUSE_MOVE_DOWN, "Down"],
+  [Keycode.SP_MOUSE_MOVE_LEFT, "Left"],
+  [Keycode.SP_MOUSE_MOVE_RIGHT, "Right"],
+] as const
+
+export const mouseMovementKeycodes = movement.map(([keycode]) => keycode)
+export const mouseMovementMetadata: KeycodeMetadata[] = movement.map(
+  ([keycode, direction]) => ({
+    name: `Move\n${direction}`,
+    tooltip: `Mouse Move ${direction}`,
+    keycode,
+    webCodes: [],
+    category: "Mouse",
+  }),
+)

@@ -14,22 +14,24 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 
 <script lang="ts">
-  import {
-    CableIcon,
-    ChevronsUpDownIcon,
-    KeyboardIcon,
-    LogOutIcon,
-  } from "@lucide/svelte"
+  import CableIcon from "@lucide/svelte/icons/cable"
+  import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down"
+  import KeyboardIcon from "@lucide/svelte/icons/keyboard"
+  import LogOutIcon from "@lucide/svelte/icons/log-out"
+  import keyboardBlack from "$lib/assets/EPOMAKERHE30_black.webp"
+  import keyboardWhite from "$lib/assets/EPOMAKERHE30_white.webp"
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu"
   import * as Sidebar from "$lib/components/ui/sidebar"
   import { displayUInt16 } from "$lib/integer"
   import { keyboardContext } from "$lib/keyboard"
+  import { persistedStateContext } from "../context.svelte"
 
   const keyboard = keyboardContext.get()
   const {
     demo,
-    metadata: { name, vendorId, productId },
+    metadata: { name, vendorId, productId, he36LedConfig },
   } = keyboard
+  const preferences = persistedStateContext.get()
 </script>
 
 <Sidebar.Menu>
@@ -42,11 +44,21 @@ this program. If not, see <https://www.gnu.org/licenses/>.
             size="lg"
             {...props}
           >
-            <div
-              class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground"
-            >
-              <KeyboardIcon class="size-4" />
-            </div>
+            {#if he36LedConfig}
+              <img
+                class="size-8 shrink-0 rounded-lg border bg-background object-contain"
+                src={preferences.current.keyboardLogo === "white"
+                  ? keyboardWhite
+                  : keyboardBlack}
+                alt=""
+              />
+            {:else}
+              <div
+                class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground"
+              >
+                <KeyboardIcon class="size-4" />
+              </div>
+            {/if}
             <div class="grid flex-1 text-left text-sm leading-tight">
               <span class="truncate font-medium">{name}</span>
               <span class="truncate font-mono text-xs">

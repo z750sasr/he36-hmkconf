@@ -14,13 +14,23 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 
 <script lang="ts">
+  import { goto } from "$app/navigation"
   import FixedScrollArea from "$lib/components/fixed-scroll-area.svelte"
   import Switch from "$lib/components/switch.svelte"
   import { Button } from "$lib/components/ui/button"
   import * as Dialog from "$lib/components/ui/dialog"
+  import * as Select from "$lib/components/ui/select"
   import { keyboardContext } from "$lib/keyboard"
-  import { cn, isFeatureAvailable, type WithoutChildren } from "$lib/utils"
+  import {
+    he36PollingRates,
+    type HE36PollingRate,
+  } from "$lib/libhmk/commands/he36-polling"
+  import { isFeatureAvailable } from "$lib/libhmk"
+  import { cn, type WithoutChildren } from "$lib/utils"
+  import { resource } from "runed"
+  import { toast } from "svelte-sonner"
   import type { HTMLAttributes } from "svelte/elements"
+  import { globalStateContext, persistedStateContext } from "../context.svelte"
   import { optionsQueryContext } from "../queries/options-query.svelte"
   import { profileQueryContext } from "../queries/profile-query.svelte"
 
@@ -33,12 +43,50 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const {
     demo,
     version,
-    metadata: { usbHighSpeed },
+    metadata: { usbHighSpeed, he36UsbPolling },
   } = keyboard
 
   const profileQuery = profileQueryContext.get()
   const optionsQuery = optionsQueryContext.get()
   const { current: options } = $derived(optionsQuery.options)
+  const globalState = globalStateContext.get()
+  const preferences = persistedStateContext.get()
+  const polling = resource(
+    () => globalState.tab === "settings",
+    async (active, _, { signal }) => {
+      if (!active || !he36UsbPolling) return
+      const status = await keyboard.usbPolling?.()
+      signal.throwIfAborted()
+      return status
+    },
+  )
+  let startingRecovery = $state(false)
+  async function startRecovery() {
+    if (!keyboard.enterRecovery || startingRecovery) return
+    startingRecovery = true
+    try {
+      await keyboard.enterRecovery()
+      await goto("/recovery")
+    } catch (reason) {
+      toast.error(String(reason))
+      startingRecovery = false
+    }
+  }
+
+  let changingPolling = $state(false)
+  async function changePolling(rate: HE36PollingRate) {
+    if (changingPolling || !keyboard.usbPolling) return
+    changingPolling = true
+    try {
+      polling.mutate(await keyboard.usbPolling(rate))
+      optionsQuery.options.refetch()
+    } catch (error) {
+      toast.error(String(error))
+      await polling.refetch()
+    } finally {
+      changingPolling = false
+    }
+  }
 </script>
 
 <div
@@ -46,7 +94,71 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   {...props}
 >
   <FixedScrollArea class="flex flex-col gap-4 p-4">
-    {#if usbHighSpeed && isFeatureAvailable("pollingRateSwitch", version)}
+    {#if keyboard.metadata.he36LedConfig}
+      <div class="grid gap-2 text-sm">
+        <label class="font-semibold" for="keyboard-logo">Keyboard logo</label>
+        <Select.Root
+          type="single"
+          bind:value={
+            () => preferences.current.keyboardLogo,
+            (value) => {
+              if (value === "black" || value === "white") {
+                preferences.current = {
+                  ...preferences.current,
+                  keyboardLogo: value,
+                }
+              }
+            }
+          }
+        >
+          <Select.Trigger id="keyboard-logo" class="w-32" size="sm">
+            {preferences.current.keyboardLogo === "white" ? "White" : "Black"}
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Item value="black">Black</Select.Item>
+            <Select.Item value="white">White</Select.Item>
+          </Select.Content>
+        </Select.Root>
+      </div>
+    {/if}
+    {#if he36UsbPolling}
+      <div class="grid gap-2 text-sm">
+        <label for="he36-polling-rate" class="font-semibold"
+          >USB polling rate</label
+        >
+        <select
+          id="he36-polling-rate"
+          class="w-fit rounded-md border bg-background px-3 py-2 disabled:opacity-50"
+          value={polling.current?.requested ?? ""}
+          disabled={!polling.current || polling.loading || changingPolling}
+          onchange={(event) =>
+            changePolling(Number(event.currentTarget.value) as HE36PollingRate)}
+        >
+          <option value="" disabled>Reading rate…</option>
+          {#each he36PollingRates as rate (rate)}
+            <option value={rate}>{rate} Hz</option>
+          {/each}
+        </select>
+        {#if polling.error}
+          <button
+            class="w-fit text-destructive underline"
+            onclick={() => polling.refetch()}
+          >
+            Could not read the polling rate. Retry
+          </button>
+        {:else if polling.current}
+          <p class="text-muted-foreground">
+            Current USB interval: {polling.current.active} Hz
+            {#if !polling.current.highSpeed}
+              · Full Speed is limited to 1000 Hz{/if}
+          </p>
+        {/if}
+        <p class="text-muted-foreground">
+          Save to keyboard, then restart to apply. Applies to keyboard, mouse,
+          and XInput across all profiles.
+        </p>
+      </div>
+    {:else if usbHighSpeed && isFeatureAvailable("pollingRateSwitch", version)}
       <Switch
         bind:checked={
           () => options?.highPollingRateEnabled ?? false,
@@ -82,20 +194,36 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     </div>
     <div class="flex flex-col gap-2">
       <div class="grid text-sm text-wrap">
-        <span class="font-semibold">Enter Bootloader Mode</span>
+        <span class="font-semibold"
+          >{keyboard.metadata.he36Foundation
+            ? "USB recovery"
+            : "Enter Bootloader Mode"}</span
+        >
         <span class="text-muted-foreground">
-          The keyboard will restart and enter bootloader mode if it is supported
-          by the firmware. No changes will be made to your keyboard settings.
+          {#if keyboard.metadata.he36Foundation}
+            Save any pending changes before entering recovery to install
+            firmware from the browser.
+          {:else}
+            The keyboard will restart and enter bootloader mode if it is
+            supported by the firmware.
+          {/if}
         </span>
       </div>
       <div>
         <Button
-          disabled={demo}
-          onclick={() => keyboard.bootloader()}
+          disabled={demo || startingRecovery}
+          onclick={() =>
+            keyboard.metadata.he36Foundation
+              ? startRecovery()
+              : keyboard.bootloader()}
           size="sm"
           variant="outline"
         >
-          Enter Bootloader Mode
+          {keyboard.metadata.he36Foundation
+            ? startingRecovery
+              ? "Entering recovery…"
+              : "Enter USB recovery"
+            : "Enter Bootloader Mode"}
         </Button>
       </div>
     </div>
@@ -134,7 +262,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
                   <Button size="sm" variant="outline" {...props}>Cancel</Button>
                 {/snippet}
               </Dialog.Close>
-              <Dialog.Close onclick={() => profileQuery.factoryReset()}>
+              <Dialog.Close
+                onclick={() =>
+                  profileQuery
+                    .factoryReset()
+                    .catch((error) => toast.error(String(error)))}
+              >
                 {#snippet child({ props })}
                   <Button size="sm" variant="destructive" {...props}>
                     Factory Reset

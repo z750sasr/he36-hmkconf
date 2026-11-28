@@ -28,6 +28,7 @@ import {
   calibrationQueryContext,
 } from "./calibration.query.svelte"
 import { GamepadQuery, gamepadQueryContext } from "./gamepad-query.svelte"
+import { HE36LedQuery, he36LedQueryContext } from "./he36-led-query.svelte"
 import { KeymapQuery, keymapQueryContext } from "./keymap-query.svelte"
 import { MacrosQuery, macrosQueryContext } from "./macros-query.svelte"
 import { OptionsQuery, optionsQueryContext } from "./options-query.svelte"
@@ -38,6 +39,7 @@ export async function optimisticUpdate<T>(options: {
   resource: ResourceReturn<T>
   optimisticFn: (current: T) => T
   updateFn: () => Promise<void>
+  propagateError?: boolean
 }) {
   const { resource, optimisticFn, updateFn } = options
 
@@ -48,6 +50,7 @@ export async function optimisticUpdate<T>(options: {
     await updateFn()
   } catch (err) {
     if (current !== undefined) resource.mutate(current)
+    if (options.propagateError) throw err
     console.error(err)
   } finally {
     resource.refetch()
@@ -63,6 +66,7 @@ export function setConfiguratorQueryContext() {
   advancedKeysQueryContext.set(new AdvancedKeysQuery())
   macrosQueryContext.set(new MacrosQuery())
   gamepadQueryContext.set(new GamepadQuery())
+  he36LedQueryContext.set(new HE36LedQuery())
   tickRateQueryContext.set(new TickRateQuery())
   // Profile query depends on all other queries.
   profileQueryContext.set(new ProfileQuery())

@@ -14,7 +14,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 
 <script lang="ts">
-  import { KeyboardIcon } from "@lucide/svelte"
+  import KeyboardIcon from "@lucide/svelte/icons/keyboard"
   import * as Select from "$lib/components/ui/select"
   import * as Tooltip from "$lib/components/ui/tooltip"
   import { keyboardContext } from "$lib/keyboard"
@@ -25,9 +25,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const { profile } = $derived(globalState)
   const { numProfiles } = keyboardContext.get().metadata
 
-  const { current: keyboardProfile } = $derived(
-    profileQueryContext.get().profile,
-  )
+  const profiles = profileQueryContext.get()
+  const { current: keyboardProfile } = $derived(profiles.profile)
 </script>
 
 <Select.Root
@@ -35,8 +34,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   type="single"
 >
   <Select.Trigger class="w-48" size="sm">
-    <span class="flex items-center gap-2">
-      Profile {profile}
+    <span class="flex min-w-0 items-center gap-2">
+      <span class="truncate">{profiles.nameFor(profile)}</span>
       {#if keyboardProfile === profile}
         <KeyboardIcon />
       {/if}
@@ -45,8 +44,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   <Select.Content class="w-[var(--bits-select-anchor-width)]">
     {#each { length: numProfiles }, i (i)}
       <Select.Item value={String(i)}>
-        <span class="flex items-center gap-2">
-          Profile {i}
+        <span class="flex min-w-0 items-center gap-2">
+          <span class="truncate">{profiles.nameFor(i)}</span>
           {#if keyboardProfile === i}
             <Tooltip.Root>
               <Tooltip.Trigger>

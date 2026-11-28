@@ -32,10 +32,11 @@ export class MacrosQuery {
     )
   }
 
-  async set(params: Omit<SetMacrosParams, "profile">) {
+  async set(params: Omit<SetMacrosParams, "profile">, propagateError = false) {
     const { offset, data } = params
     await optimisticUpdate({
       resource: this.macros,
+      propagateError,
       optimisticFn: (current) => {
         const ret = [...current]
         for (let i = 0; i < data.length; i++) {

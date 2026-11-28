@@ -19,25 +19,22 @@ import { TaskQueue } from "$lib/task-queue"
 export class Commander {
   hidDevice: HIDDevice
   #taskQueue = new TaskQueue()
-  #responseQueue: DataView[] = []
+  #receiveResponse?: (response: DataView) => void
+  #closed = false
 
   constructor(hidDevice: HIDDevice) {
     this.hidDevice = hidDevice
     this.hidDevice.oninputreport = (e) => {
-      if (e.data.byteLength === HMK_RAW_HID_EP_SIZE) {
-        this.#responseQueue.push(e.data)
-      } else {
-        console.error(
-          `Unexpected input report length: ${e.data.byteLength} bytes. Expected ${HMK_RAW_HID_EP_SIZE} bytes.`,
-        )
+      if (e.reportId === 0 && e.data.byteLength === HMK_RAW_HID_EP_SIZE) {
+        this.#receiveResponse?.(e.data)
       }
     }
   }
 
   async clear() {
+    this.#closed = true
     this.hidDevice.oninputreport = null
     await this.#taskQueue.clear()
-    this.#responseQueue.length = 0
   }
 
   sendCommand(options: {
@@ -46,6 +43,8 @@ export class Commander {
     timeout?: number
   }) {
     const { command, payload = [], timeout = 4000 } = options
+
+    if (this.#closed) return Promise.reject(new Error("Keyboard disconnected."))
 
     if (payload.length > HMK_RAW_HID_EP_SIZE - 1) {
       throw new Error(
@@ -62,29 +61,39 @@ export class Commander {
     return this.#taskQueue.enqueue(
       (abortController) =>
         new Promise<DataView>((resolve, reject) => {
+          const cleanup = () => {
+            clearTimeout(timer)
+            abortController.signal.removeEventListener("abort", abort)
+            this.#receiveResponse = undefined
+          }
+          const fail = (error: unknown) => {
+            if (this.#receiveResponse !== receive) return
+            cleanup()
+            reject(error)
+          }
+          const abort = () => fail(new Error("Command was cancelled."))
+          const receive = (response: DataView) => {
+            if (response.getUint8(0) !== command) return
+            cleanup()
+            resolve(
+              new DataView(
+                response.buffer.slice(
+                  response.byteOffset + 1,
+                  response.byteOffset + response.byteLength,
+                ),
+              ),
+            )
+          }
+          const timer = setTimeout(
+            () => fail(new Error("Command timed out.")),
+            timeout,
+          )
+
+          this.#receiveResponse = receive
+          abortController.signal.addEventListener("abort", abort)
           this.hidDevice
             .sendReport(0, new Uint8Array(commandBuffer))
-            .catch((err) => reject(err))
-
-          const interval = setInterval(() => {
-            while (this.#responseQueue.length > 0) {
-              const response = this.#responseQueue.shift()
-              if (response !== undefined && response?.getUint8(0) === command) {
-                clearInterval(interval)
-                resolve(new DataView(response.buffer.slice(1)))
-              }
-            }
-          }, 10)
-
-          abortController.signal.addEventListener("abort", () => {
-            clearInterval(interval)
-            reject(new Error("Command was cancelled."))
-          })
-
-          setTimeout(() => {
-            clearInterval(interval)
-            reject(new Error("Command timed out."))
-          }, timeout)
+            .catch(fail)
         }),
     )
   }

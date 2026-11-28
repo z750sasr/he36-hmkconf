@@ -14,13 +14,16 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 
 <script lang="ts">
-  import { MonitorIcon } from "@lucide/svelte"
+  import MonitorIcon from "@lucide/svelte/icons/monitor"
   import GithubLink from "$lib/components/github-link.svelte"
   import ThemeSwitcher from "$lib/components/theme-switcher.svelte"
+  import { Button } from "$lib/components/ui/button"
   import * as Sidebar from "$lib/components/ui/sidebar"
+  import { keyboardContext } from "$lib/keyboard"
   import { Tabs } from "bits-ui"
   import type { ComponentProps } from "svelte"
-  import { globalStateContext } from "./context.svelte"
+  import { toast } from "svelte-sonner"
+  import { displayLayoutContext, globalStateContext } from "./context.svelte"
   import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from "./lib/layout"
   import ProfileSelect from "./profile-select.svelte"
   import ConfiguratorSidebar from "./sidebar/sidebar.svelte"
@@ -29,6 +32,22 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     $props()
 
   const globalState = globalStateContext.get()
+  const displayLayout = displayLayoutContext.get()
+  const keyboard = keyboardContext.get()
+  let saving = $state(false)
+
+  async function save() {
+    if (!keyboard.saveOnboardSettings || saving) return
+    saving = true
+    try {
+      await keyboard.saveOnboardSettings()
+      toast.success("Saved all profiles and settings to the keyboard.")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error))
+    } finally {
+      saving = false
+    }
+  }
 
   let innerWidth = $state(Infinity)
   let innerHeight = $state(Infinity)
@@ -60,8 +79,20 @@ this program. If not, see <https://www.gnu.org/licenses/>.
               orientation="vertical"
             />
             <ProfileSelect />
+            {#if keyboard.metadata.he36LedConfig && keyboard.metadata.layout.keymap.length === 0}
+              <span class="text-sm text-muted-foreground">
+                {displayLayout.he36Reference
+                  ? "Illustrative layout · sensor indexed"
+                  : "Sensor order"}
+              </span>
+            {/if}
           </div>
           <div class="flex shrink-0 items-center gap-2">
+            {#if keyboard.metadata.he36PersistentSettings && keyboard.saveOnboardSettings}
+              <Button size="sm" disabled={saving} onclick={save}>
+                {saving ? "Saving..." : "Save to keyboard"}
+              </Button>
+            {/if}
             <GithubLink />
             <ThemeSwitcher />
           </div>

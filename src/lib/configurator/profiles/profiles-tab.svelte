@@ -14,16 +14,20 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 
 <script lang="ts">
-  import { EllipsisVerticalIcon } from "@lucide/svelte"
+  import EllipsisVerticalIcon from "@lucide/svelte/icons/ellipsis-vertical"
   import FixedScrollArea from "$lib/components/fixed-scroll-area.svelte"
   import { Badge } from "$lib/components/ui/badge"
   import { Button } from "$lib/components/ui/button"
+  import * as Dialog from "$lib/components/ui/dialog"
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu"
+  import { Input } from "$lib/components/ui/input"
   import { keyboardContext } from "$lib/keyboard"
+  import { HE36_PROFILE_NAME_BYTES } from "$lib/libhmk/commands/he36-led"
   import { cn, type WithoutChildren } from "$lib/utils"
   import { toast } from "svelte-sonner"
   import type { HTMLAttributes } from "svelte/elements"
   import z from "zod"
+  import { globalStateContext } from "../context.svelte"
   import { KeyboardConfig } from "../lib/keyboard-config.svelte"
   import { profileQueryContext } from "../queries/profile-query.svelte"
 
@@ -32,11 +36,48 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     ...props
   }: WithoutChildren<HTMLAttributes<HTMLDivElement>> = $props()
 
-  const { name, numProfiles } = keyboardContext.get().metadata
+  const { name, numProfiles, he36ProfileNames } = keyboardContext.get().metadata
 
   const profileQuery = profileQueryContext.get()
   const { current: currentProfile } = $derived(profileQuery.profile)
   const keyboardConfig = new KeyboardConfig()
+  const globalState = globalStateContext.get()
+  let renameOpen = $state(false)
+  let renameIndex = $state(0)
+  let draftName = $state("")
+  let renaming = $state(false)
+  const nameTooLong = $derived(
+    new TextEncoder().encode(draftName.trim()).length > HE36_PROFILE_NAME_BYTES,
+  )
+
+  function openRename(profile: number) {
+    renameIndex = profile
+    draftName = profileQuery.names.current?.[profile] ?? ""
+    renameOpen = true
+  }
+
+  async function rename(event: SubmitEvent) {
+    event.preventDefault()
+    if (renaming || nameTooLong) return
+    renaming = true
+    try {
+      await profileQuery.rename(renameIndex, draftName.trim())
+      renameOpen = false
+    } catch (error) {
+      toast.error(String(error))
+    } finally {
+      renaming = false
+    }
+  }
+
+  async function activate(profile: number) {
+    try {
+      await profileQuery.activate(profile)
+      globalState.setProfile(profile)
+    } catch (error) {
+      toast.error(String(error))
+    }
+  }
 
   let fileRef: HTMLInputElement | null = $state(null)
   let anchorRef: HTMLAnchorElement | null = $state(null)
@@ -110,7 +151,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
           class="flex items-center gap-4 rounded-lg border bg-card p-4 text-card-foreground shadow-sm"
         >
           <div class="grid flex-1 truncate font-semibold">
-            Profile {profile}
+            {profileQuery.nameFor(profile)}
           </div>
           <div class="flex shrink-0 items-center gap-2">
             {#if profile === currentProfile}
@@ -127,6 +168,16 @@ this program. If not, see <https://www.gnu.org/licenses/>.
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="start" class="w-40">
                 <DropdownMenu.Group>
+                  {#if he36ProfileNames}
+                    <DropdownMenu.Item onSelect={() => openRename(profile)}
+                      >Rename</DropdownMenu.Item
+                    >
+                    {#if profile !== currentProfile}
+                      <DropdownMenu.Item onSelect={() => activate(profile)}
+                        >Set active</DropdownMenu.Item
+                      >
+                    {/if}
+                  {/if}
                   <DropdownMenu.Item onSelect={() => importProfile(profile)}>
                     Import
                   </DropdownMenu.Item>
@@ -147,14 +198,17 @@ this program. If not, see <https://www.gnu.org/licenses/>.
                                 srcProfile,
                               })}
                           >
-                            Profile {srcProfile}
+                            {profileQuery.nameFor(srcProfile)}
                           </DropdownMenu.Item>
                         {/if}
                       {/each}
                     </DropdownMenu.SubContent>
                   </DropdownMenu.Sub>
                   <DropdownMenu.Item
-                    onSelect={() => profileQuery.resetProfile({ profile })}
+                    onSelect={() =>
+                      profileQuery
+                        .resetProfile({ profile })
+                        .catch((error) => toast.error(String(error)))}
                   >
                     Restore Default
                   </DropdownMenu.Item>
@@ -167,6 +221,41 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     </div>
   </FixedScrollArea>
 </div>
+<Dialog.Root bind:open={renameOpen}>
+  <Dialog.Content>
+    <form class="grid gap-4" onsubmit={rename}>
+      <Dialog.Header>
+        <Dialog.Title>Rename profile</Dialog.Title>
+        <Dialog.Description
+          >Use Save to keyboard to keep the name after power-off.</Dialog.Description
+        >
+      </Dialog.Header>
+      <div class="grid gap-2">
+        <label class="text-sm font-medium" for="profile-name"
+          >Profile name</label
+        >
+        <Input
+          id="profile-name"
+          bind:value={draftName}
+          placeholder="Profile {renameIndex + 1}"
+          disabled={renaming}
+        />
+        {#if nameTooLong}
+          <p class="text-sm text-destructive">Use up to 24 UTF-8 bytes.</p>
+        {/if}
+      </div>
+      <Dialog.Footer>
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (renameOpen = false)}
+          disabled={renaming}>Cancel</Button
+        >
+        <Button type="submit" disabled={renaming || nameTooLong}>Rename</Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>
 <input
   bind:this={fileRef}
   accept="application/json"

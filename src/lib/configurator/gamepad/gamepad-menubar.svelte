@@ -16,8 +16,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 <script lang="ts">
   import * as KeyboardEditor from "$lib/components/keyboard-editor"
   import Switch from "$lib/components/switch.svelte"
+  import { keyboardContext } from "$lib/keyboard"
   import { optionsQueryContext } from "../queries/options-query.svelte"
 
+  const { he36PersistentSettings } = keyboardContext.get().metadata
   const optionsQuery = optionsQueryContext.get()
   const { current: options } = $derived(optionsQuery.options)
 </script>
@@ -32,7 +34,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     disabled={!options}
     id="xinput-enabled"
     title="Enable XInput Interface"
-    tooltip="Allow your keyboard to be recognized as an Xbox controller for gamepad input. Restart the keyboard to apply changes. This setting applies globally across all profiles."
+    tooltip={he36PersistentSettings
+      ? "Enable the Xbox controller interface for all profiles. Save to keyboard, then restart to apply."
+      : "Enable the Xbox controller interface for all profiles. Restart the keyboard to apply."}
   />
   <KeyboardEditor.LayoutDialog />
 </KeyboardEditor.Menubar>

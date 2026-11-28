@@ -14,39 +14,67 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 
 <script lang="ts">
-  import { CableIcon, ShapesIcon } from "@lucide/svelte"
+  import CableIcon from "@lucide/svelte/icons/cable"
+  import ShapesIcon from "@lucide/svelte/icons/shapes"
   import screenshotDark from "$lib/assets/screenshot-dark.png"
   import screenshot from "$lib/assets/screenshot.png"
   import Footer from "$lib/components/footer.svelte"
   import { Button } from "$lib/components/ui/button"
-  import Configurator from "$lib/configurator/configurator.svelte"
   import type { Keyboard } from "$lib/keyboard"
-  import { connect } from "$lib/keyboard/hmk-keyboard.svelte"
-  import { HMK_FIRMWARE_MAX_VERSION } from "$lib/libhmk"
+  import { selectHMKDevice } from "$lib/keyboard/device"
   import { toast } from "svelte-sonner"
 
   let keyboard: Keyboard | null = $state(null)
+  let Configurator =
+    $state<typeof import("$lib/configurator/configurator.svelte").default>()
+  let ready = $state(false)
+  let connecting = $state(false)
+  let connectionMessage = $state("")
+
+  $effect(() => {
+    ready = true
+  })
 
   const handleConnect = async () => {
+    if (connecting) return
+    connecting = true
+    connectionMessage = ""
     try {
-      keyboard = await connect(({ metadata: { name } }) => {
+      // Select the device while the browser still has the click's activation.
+      const device = await selectHMKDevice()
+      if (!device) {
+        connectionMessage =
+          "No keyboard selected. Choose your libhmk keyboard in the device picker."
+        return
+      }
+      const [
+        { connect },
+        { default: ConfiguratorView },
+        { HMK_FIRMWARE_MAX_VERSION },
+      ] = await Promise.all([
+        import("$lib/keyboard/hmk-keyboard.svelte"),
+        import("$lib/configurator/configurator.svelte"),
+        import("$lib/libhmk"),
+      ])
+      Configurator = ConfiguratorView
+      keyboard = await connect(device, ({ metadata: { name } }) => {
         toast.success(`${name} disconnected.`)
         keyboard = null
       })
-      if (keyboard) {
-        let message = `Successfully connected to ${keyboard.metadata.name}.`
-        if (keyboard.version < HMK_FIRMWARE_MAX_VERSION) {
-          message += " Newer version of the firmware is available."
-        }
-        toast.success(message)
+      let message = `Successfully connected to ${keyboard.metadata.name}.`
+      if (keyboard.version < HMK_FIRMWARE_MAX_VERSION) {
+        message += " Newer version of the firmware is available."
       }
+      toast.success(message)
     } catch (err) {
-      toast.error(String(err))
+      connectionMessage = err instanceof Error ? err.message : String(err)
+    } finally {
+      connecting = false
     }
   }
 </script>
 
-{#if keyboard}
+{#if keyboard && Configurator}
   <Configurator {keyboard} />
 {:else}
   <main class="py-24">
@@ -58,13 +86,25 @@ this program. If not, see <https://www.gnu.org/licenses/>.
           bindings, adjust actuation points, enable Rapid Trigger, and more.
         </p>
         <div class="mt-6 flex items-center justify-center gap-4">
-          <Button onclick={() => handleConnect()} size="lg">
-            <CableIcon /> Connect Keyboard
+          <Button onclick={handleConnect} disabled={!ready || connecting} size="lg">
+            <CableIcon />
+            {connecting ? "Connecting…" : "Connect Keyboard"}
           </Button>
           <Button href="/demo" size="lg" variant="outline">
             <ShapesIcon /> Try Demo
           </Button>
         </div>
+        <a
+          class="mt-4 inline-block text-sm text-muted-foreground underline"
+          href="/recovery">HE36 USB recovery</a
+        >
+        <p
+          aria-live="polite"
+          class="mt-4 text-sm text-muted-foreground"
+          hidden={!connectionMessage}
+        >
+          {connectionMessage}
+        </p>
       </div>
       <div class="mt-16 grid place-items-center">
         <div class="overflow-hidden rounded-xl border shadow-md">

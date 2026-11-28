@@ -22,7 +22,12 @@ import { basicKeycodeMetadata, basicKeycodes } from "./basic"
 import { extendedKeycodeMetadata, extendedKeycodes } from "./extended"
 import { gamepadKeycodeMetadata } from "./gamepad"
 import { mediaKeycodeMetadata, mediaKeycodes } from "./media"
-import { mouseKeycodeMetadata, mouseKeycodes } from "./mouse"
+import {
+  mouseKeycodeMetadata,
+  mouseKeycodes,
+  mouseMovementKeycodes,
+  mouseMovementMetadata,
+} from "./mouse"
 import { getProfilesKeycodes, profilesKeycodeMetadata } from "./profiles"
 import { getSpecialKeycodes, specialKeycodeMetadata } from "./special"
 
@@ -57,6 +62,7 @@ export const keycodeMetadata: KeycodeMetadata[] = [
   ...profilesKeycodeMetadata,
   ...mediaKeycodeMetadata,
   ...mouseKeycodeMetadata,
+  ...mouseMovementMetadata,
   ...advancedKeysKeycodeMetadata,
   ...gamepadKeycodeMetadata,
 ]
@@ -102,6 +108,7 @@ export function getKeycodeMetadata(keycode: Keycode): KeycodeMetadata {
 export function getCategorizedKeycodes({
   numProfiles,
   numLayers,
+  he36MouseMotion,
 }: KeyboardMetadata): [KeycodeCategory, number[]][] {
   return [
     ["Basic", basicKeycodes],
@@ -109,6 +116,11 @@ export function getCategorizedKeycodes({
     ["Special", getSpecialKeycodes(numLayers)],
     ["Profiles", getProfilesKeycodes(numProfiles)],
     ["Media", mediaKeycodes],
-    ["Mouse", mouseKeycodes],
+    [
+      "Mouse",
+      he36MouseMotion
+        ? [...mouseKeycodes, ...mouseMovementKeycodes]
+        : mouseKeycodes,
+    ],
   ]
 }

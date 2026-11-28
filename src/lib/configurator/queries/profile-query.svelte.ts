@@ -32,9 +32,12 @@ const PROFILE_REFETCH_INTERVAL = 1000
 
 export class ProfileQuery {
   profile: ResourceReturn<number>
+  names: ResourceReturn<string[]>
 
   #keyboard = keyboardContext.get()
-  #profile = $derived(globalStateContext.get().profile)
+  #globalState = globalStateContext.get()
+  #lastActiveProfile: number | undefined
+  #profile = $derived(this.#globalState.profile)
 
   #calibrationQuery = calibrationQueryContext.get()
   #optionsQuery = optionsQueryContext.get()
@@ -47,12 +50,70 @@ export class ProfileQuery {
   constructor() {
     this.profile = resource(
       () => {},
-      async () => {
-        const ret = await this.#keyboard.getProfile()
-        setTimeout(() => this.profile.refetch(), PROFILE_REFETCH_INTERVAL)
-        return ret
+      async (_, __, { signal }) => {
+        try {
+          const active = await this.#keyboard.getProfile()
+          signal.throwIfAborted()
+          if (
+            active !== this.#lastActiveProfile &&
+            active >= 0 &&
+            active < this.#keyboard.metadata.numProfiles
+          ) {
+            this.#lastActiveProfile = active
+            if (this.#globalState.profile !== active)
+              this.#globalState.setProfile(active)
+          }
+          return active
+        } finally {
+          if (!signal.aborted)
+            setTimeout(() => {
+              if (!signal.aborted) this.profile.refetch()
+            }, PROFILE_REFETCH_INTERVAL)
+        }
       },
     )
+    this.names = resource(
+      () => this.#keyboard.metadata.he36ProfileNames,
+      async (enabled, _, { signal }) => {
+        if (!enabled) return []
+        const names = await Promise.all(
+          Array.from(
+            { length: this.#keyboard.metadata.numProfiles },
+            (_, i) => this.#keyboard.he36ProfileName?.(i) ?? "",
+          ),
+        )
+        signal.throwIfAborted()
+        return names
+      },
+    )
+  }
+
+  nameFor(profile: number) {
+    return (
+      this.names.current?.[profile] ||
+      `Profile ${profile + Number(this.#keyboard.metadata.he36ProfileNames)}`
+    )
+  }
+
+  async rename(profile: number, name: string) {
+    if (!this.#keyboard.he36ProfileName)
+      throw new Error("Profile names are unavailable.")
+    const confirmed = await this.#keyboard.he36ProfileName(profile, name)
+    if (!this.names.current) {
+      await this.names.refetch()
+      return
+    }
+    this.names.mutate(
+      this.names.current.map((value, i) => (i === profile ? confirmed : value)),
+    )
+  }
+
+  async activate(profile: number) {
+    if (!this.#keyboard.he36ActivateProfile)
+      throw new Error("Profile activation is unavailable.")
+    const active = await this.#keyboard.he36ActivateProfile(profile)
+    this.#lastActiveProfile = active
+    this.profile.mutate(active)
   }
 
   #refetchProfile() {
@@ -64,14 +125,16 @@ export class ProfileQuery {
     this.#tickRateQuery.tickRate.refetch()
   }
 
-  factoryReset() {
-    this.#keyboard.factoryReset()
+  async factoryReset() {
+    await this.#keyboard.factoryReset()
+    if (this.#keyboard.metadata.he36ProfileNames) this.names.refetch()
     this.#refetchProfile()
     this.#calibrationQuery.calibration.refetch()
     this.#optionsQuery.options.refetch()
   }
-  resetProfile({ profile }: ResetProfileParams) {
-    this.#keyboard.resetProfile({ profile })
+  async resetProfile({ profile }: ResetProfileParams) {
+    await this.#keyboard.resetProfile({ profile })
+    if (this.#keyboard.metadata.he36ProfileNames) this.names.refetch()
     if (this.#profile === profile) {
       this.#refetchProfile()
     }

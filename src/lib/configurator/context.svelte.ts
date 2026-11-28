@@ -14,6 +14,10 @@
  */
 
 import { keyboardContext } from "$lib/keyboard"
+import {
+  he36ReferenceLayout,
+  usesHE36ReferenceLayout,
+} from "$lib/keyboard/he36-layout"
 import type { KeyboardLayout } from "$lib/keyboard/metadata"
 import { HMK_AKType } from "$lib/libhmk/advanced-keys"
 import { Context, PersistedState } from "runed"
@@ -135,6 +139,7 @@ export type ConfiguratorTabs =
   | "performance"
   | "advanced-keys"
   | "gamepad"
+  | "lighting"
   | "calibration"
   | "settings"
 
@@ -169,6 +174,7 @@ export const globalStateContext = new Context<ConfiguratorGlobalState>(
 
 export const persistedStateSchema = z.object({
   layoutOptions: z.array(z.int().min(0)),
+  keyboardLogo: z.enum(["black", "white"]).default("black"),
 })
 
 export type ConfiguratorPersistedState = z.infer<typeof persistedStateSchema>
@@ -181,6 +187,7 @@ function setConfiguratorPersistedState() {
   const { id, metadata } = keyboardContext.get()
   const defaultPersistedState: ConfiguratorPersistedState = {
     layoutOptions: Array(metadata.layout.labels.length).fill(0),
+    keyboardLogo: "black",
   }
   persistedStateContext.set(
     new PersistedState(id, defaultPersistedState, {
@@ -237,16 +244,40 @@ function getKeyCoordinates({ keymap }: KeyboardLayout) {
 }
 
 export class DisplayLayout {
+  he36Reference: boolean
   width: number
   height: number
   displayKeys: DisplayLayoutKey[]
 
-  #layout = keyboardContext.get().metadata.layout
   #layoutOptions = $derived(persistedStateContext.get().current.layoutOptions)
 
   constructor() {
-    const keys = this.#layout.keymap.flat()
-    const coordinates = getKeyCoordinates(this.#layout)
+    const metadata = keyboardContext.get().metadata
+    this.he36Reference = usesHE36ReferenceLayout(metadata)
+    const layout = this.he36Reference
+      ? he36ReferenceLayout
+      : metadata.he36LedConfig && metadata.layout.keymap.length === 0
+        ? {
+            labels: [],
+            keymap: Array.from(
+              { length: Math.ceil(metadata.numKeys / 12) },
+              (_, row) =>
+                Array.from(
+                  { length: Math.min(12, metadata.numKeys - row * 12) },
+                  (_, column) => ({
+                    key: row * 12 + column,
+                    w: 1,
+                    h: 1,
+                    x: 0,
+                    y: 0,
+                    option: undefined,
+                  }),
+                ),
+            ),
+          }
+        : metadata.layout
+    const keys = layout.keymap.flat()
+    const coordinates = getKeyCoordinates(layout)
     const [width, height] = keys.reduce(
       (acc, { w, h, option }, i) => {
         if (option !== undefined && option[1] !== 0) return acc
@@ -264,7 +295,7 @@ export class DisplayLayout {
         acc[k][v][1] = Math.min(acc[k][v][1], coordinates[i][1])
         return acc
       },
-      this.#layout.labels.map((l) =>
+      layout.labels.map((l) =>
         [...Array(typeof l === "string" ? 2 : l.length - 1)].map(() => [
           Number.MAX_SAFE_INTEGER,
           Number.MAX_SAFE_INTEGER,

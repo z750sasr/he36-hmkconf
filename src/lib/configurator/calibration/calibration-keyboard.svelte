@@ -17,11 +17,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import * as KeyButton from "$lib/components/key-button"
   import { KeyboardEditorKeyboard } from "$lib/components/keyboard-editor"
   import { displayDistance } from "$lib/distance"
+  import { keyboardContext } from "$lib/keyboard"
   import { analogInfoQueryContext } from "../queries/analog-info-query.svelte"
 
   const { current: analogInfo } = $derived(
     analogInfoQueryContext.get().analogInfo,
   )
+  const { adcResolution, he36LedConfig } = keyboardContext.get().metadata
+  const adcMax = (1 << adcResolution) - 1
 </script>
 
 <KeyboardEditorKeyboard>
@@ -30,7 +33,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       <KeyButton.Skeleton />
     {:else}
       <KeyButton.Root>
-        <span>{analogInfo[key].adcValue}</span>
+        <span
+          >{he36LedConfig
+            ? adcMax - analogInfo[key].adcValue
+            : analogInfo[key].adcValue}</span
+        >
         <span>{displayDistance(analogInfo[key].distance)}</span>
       </KeyButton.Root>
     {/if}

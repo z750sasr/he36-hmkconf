@@ -33,26 +33,18 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     keyGenerator?: Snippet<[number]>
   } = $props()
 
-  let containerWidth = $state(0)
-  let containerHeight = $state(0)
-
-  const fontSize = $derived(
-    Math.min(
-      containerWidth / unitToEM(displayLayout.width),
-      containerHeight / unitToEM(displayLayout.height),
-    ),
+  const fit = $derived(
+    `min(calc(100cqw / ${unitToEM(displayLayout.width)}), calc(100cqh / ${unitToEM(displayLayout.height)}))`,
   )
 </script>
 
 <div class={cn("flex-1 p-4 select-none", className)} {...props}>
-  <div
-    bind:clientWidth={containerWidth}
-    bind:clientHeight={containerHeight}
-    class="relative h-full"
-    style:font-size="{fontSize}px"
-  >
-    {#if fontSize > 0}
-      <div class="absolute inset-0 grid place-items-center">
+  <div class="[container-type:size] relative h-full">
+    {#if displayLayout.width > 0 && displayLayout.height > 0}
+      <div
+        class="absolute inset-0 grid place-items-center"
+        style:font-size={fit}
+      >
         <div
           class="relative"
           style={unitToStyle(displayLayout.width, displayLayout.height)}

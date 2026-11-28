@@ -184,6 +184,10 @@ export enum Keycode {
   SP_MOUSE_BUTTON_3 = 0x9d,
   SP_MOUSE_BUTTON_4 = 0x9e,
   SP_MOUSE_BUTTON_5 = 0x9f,
+  SP_MOUSE_MOVE_UP = 0xa0,
+  SP_MOUSE_MOVE_DOWN = 0xa1,
+  SP_MOUSE_MOVE_LEFT = 0xa2,
+  SP_MOUSE_MOVE_RIGHT = 0xa3,
 
   // Layer keycodes
   SP_MO_MIN = 0xc0,

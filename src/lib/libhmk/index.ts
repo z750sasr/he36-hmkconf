@@ -26,8 +26,9 @@ export const featureVersionMap = {
 } as const
 export type Feature = keyof typeof featureVersionMap
 
-export const HMK_DEVICE_USAGE_PAGE = 0xffab
-export const HMK_DEVICE_USAGE_ID = 0xab
+export function isFeatureAvailable(feature: Feature, version: number) {
+  return featureVersionMap[feature] <= version
+}
 
 export const HMK_MAX_NUM_PROFILES = 8
 export const HMK_MAX_NUM_LAYERS = 8
