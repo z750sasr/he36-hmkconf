@@ -261,7 +261,7 @@ export async function getHE36ScanStats(commander: Commander) {
 function effectValues(effect: HE36RgbEffect) {
   return [
     effect.mode,
-    effect.speed,
+    effect.speed === 1.5 ? 6 : effect.speed,
     Number(effect.reverse),
     effect.brightness,
     ...effect.color,
@@ -278,6 +278,10 @@ export async function he36RgbEffect(
   const zoneId = zone === "keys" ? 0 : 1
   const settings = effect ? effectValues(effect) : []
   if (
+    (effect !== undefined &&
+      (effect.speed < 1 ||
+        effect.speed > 5 ||
+        (effect.speed === 1.5 && zone !== "bar"))) ||
     (effect?.fx !== undefined &&
       (zone !== "keys" ||
         !Number.isInteger(effect.fx) ||
@@ -310,7 +314,7 @@ export async function he36RgbEffect(
     response.getUint8(1) !== selector ||
     response.getUint8(2) !== zoneId ||
     speed < 1 ||
-    speed > 5 ||
+    speed > (zone === "bar" ? 6 : 5) ||
     reverse > 1 ||
     brightness > 100 ||
     Math.max(r, g, b) > HE36_LED_CHANNEL_CAP ||
@@ -325,7 +329,7 @@ export async function he36RgbEffect(
   }
   return {
     mode,
-    speed,
+    speed: speed === 6 ? 1.5 : speed,
     reverse: reverse === 1,
     rainbow: rainbow === 1,
     brightness,

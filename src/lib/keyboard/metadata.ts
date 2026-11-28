@@ -104,6 +104,7 @@ export const keyboardMetadataSchema = z
     he36RgbEffects: z.boolean().default(false),
     he36RainbowEffects: z.boolean().default(false),
     he36RgbFx: z.boolean().default(false),
+    he36LightbarHalfSpeed: z.boolean().default(false),
     he36ProfileNames: z.boolean().default(false),
     he36InputSuppression: z.boolean().default(false),
     he36MouseMotion: z.boolean().default(false),

@@ -39,6 +39,7 @@ export async function optimisticUpdate<T>(options: {
   resource: ResourceReturn<T>
   optimisticFn: (current: T) => T
   updateFn: () => Promise<void>
+  propagateError?: boolean
 }) {
   const { resource, optimisticFn, updateFn } = options
 
@@ -49,6 +50,7 @@ export async function optimisticUpdate<T>(options: {
     await updateFn()
   } catch (err) {
     if (current !== undefined) resource.mutate(current)
+    if (options.propagateError) throw err
     console.error(err)
   } finally {
     resource.refetch()

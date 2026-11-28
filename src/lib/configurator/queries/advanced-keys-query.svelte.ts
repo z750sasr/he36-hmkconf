@@ -33,10 +33,14 @@ export class AdvancedKeysQuery {
     )
   }
 
-  async set(params: Omit<SetAdvancedKeysParams, "profile">) {
+  async set(
+    params: Omit<SetAdvancedKeysParams, "profile">,
+    propagateError = false,
+  ) {
     const { offset, data } = params
     await optimisticUpdate({
       resource: this.advancedKeys,
+      propagateError,
       optimisticFn: (current) => {
         const ret = [...current]
         for (let i = 0; i < data.length; i++) {

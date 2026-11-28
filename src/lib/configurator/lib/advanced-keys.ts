@@ -331,7 +331,7 @@ export function getMacroSequence(macros: HMK_MacroNode[], head: number) {
   return acc
 }
 
-export function findEmptyMacroNode(
+export function findEmptyMacroNodes(
   macros: HMK_MacroNode[],
   advancedKeys: HMK_AdvancedKey[],
 ) {
@@ -350,6 +350,5 @@ export function findEmptyMacroNode(
     }
   }
 
-  const i = visited.findIndex((v) => !v)
-  return i === -1 ? null : i
+  return visited.flatMap((used, index) => (used ? [] : [index]))
 }

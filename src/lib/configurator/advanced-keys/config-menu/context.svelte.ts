@@ -40,11 +40,14 @@ export class ConfigMenuState {
     this.macros = $derived(macros)
   }
 
-  updateAction(action: HMK_AdvancedKey["action"]) {
-    return this.#advancedKeysQuery.set({
-      offset: this.#index,
-      data: [{ ...this.advancedKey, action }],
-    })
+  updateAction(action: HMK_AdvancedKey["action"], propagateError = false) {
+    return this.#advancedKeysQuery.set(
+      {
+        offset: this.#index,
+        data: [{ ...this.advancedKey, action }],
+      },
+      propagateError,
+    )
   }
 }
 

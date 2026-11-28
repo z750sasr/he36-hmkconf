@@ -30,6 +30,7 @@
     he36RgbEffects,
     he36RainbowEffects,
     he36RgbFx,
+    he36LightbarHalfSpeed,
   } = keyboard.metadata
   const { he36Reference } = displayLayoutContext.get()
   const { profile } = $derived(globalStateContext.get())
@@ -188,7 +189,7 @@
           </p>
         {/if}
         {#key effects.profile}
-          <div class="grid gap-3">
+          <div class="grid items-start gap-4 lg:grid-cols-2">
             <RgbEffectControls
               zone="keys"
               current={effects.keys}
@@ -199,6 +200,7 @@
             <RgbEffectControls
               zone="bar"
               current={effects.bar}
+              supportsHalfSpeed={he36LightbarHalfSpeed}
               apply={(effect) => query.setEffect(profile, "bar", effect)}
             />
           </div>
