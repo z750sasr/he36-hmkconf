@@ -112,6 +112,7 @@ export const keyboardMetadataSchema = z
     he36UsbPolling: z.boolean().default(false),
     he36Foundation: z.boolean().default(false),
     he36PersistentSettings: z.boolean().default(false),
+    he36AdcTuning: z.boolean().default(false),
 
     adcResolution: z.int().min(1).max(16),
     numProfiles: z.int().min(1).max(HMK_MAX_NUM_PROFILES),

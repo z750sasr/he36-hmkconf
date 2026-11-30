@@ -23,19 +23,21 @@ const HE36_ANALOG_INFO_REFETCH_INTERVAL = 500
 export class AnalogInfoQuery {
   analogInfo: ResourceReturn<HMK_AnalogInfo[]>
   enabled = $state(false)
+  readsEnabled = $state(true)
 
   #keyboard = keyboardContext.get()
 
   constructor() {
     this.analogInfo = resource(
-      () => this.enabled,
-      async (enabled, _, { signal }) => {
-        if (!enabled) return this.analogInfo.current
+      () => this.enabled && this.readsEnabled,
+      async (active, _, { signal }) => {
+        if (!active) return this.analogInfo.current
         const ret = await this.#keyboard.analogInfo()
         signal.throwIfAborted()
         setTimeout(
           () => {
-            if (!signal.aborted && this.enabled) this.analogInfo.refetch()
+            if (!signal.aborted && this.enabled && this.readsEnabled)
+              this.analogInfo.refetch()
           },
           this.#keyboard.metadata.he36LedConfig
             ? HE36_ANALOG_INFO_REFETCH_INTERVAL

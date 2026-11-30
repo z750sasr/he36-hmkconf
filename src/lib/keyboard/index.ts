@@ -17,6 +17,7 @@ import type { HMK_Calibration, HMK_Options } from "$lib/libhmk"
 import type { HMK_Actuation } from "$lib/libhmk/actuation"
 import type { HMK_AdvancedKey } from "$lib/libhmk/advanced-keys"
 import type { HMK_AnalogInfo } from "$lib/libhmk/commands"
+import type { HE36AdcTuning } from "$lib/libhmk/commands/he36-adc-tuning"
 import type {
   HE36LedZone,
   HE36RgbEffect,
@@ -107,6 +108,7 @@ export type KeyboardAction = {
   calibrationThreshold?(key: number, span?: number): Promise<number>
   enterRecovery?(): Promise<void>
   usbPolling?(rate?: HE36PollingRate): Promise<HE36Polling>
+  he36AdcTuning?(tuning?: HE36AdcTuning): Promise<HE36AdcTuning>
 
   getKeymap(params: GetKeymapParams): Promise<number[][]>
   setKeymap(params: SetKeymapParams): Promise<void>

@@ -43,6 +43,10 @@ import {
   setGamepadOptions,
 } from "$lib/libhmk/commands/gamepad-options"
 import {
+  he36AdcTuning,
+  type HE36AdcTuning,
+} from "$lib/libhmk/commands/he36-adc-tuning"
+import {
   getHE36LedColors,
   getHE36ScanStats,
   he36ActivateProfile,
@@ -319,6 +323,12 @@ class HMKKeyboard implements Keyboard {
 
   usbPolling(rate?: HE36PollingRate) {
     return he36Polling(this.commander, rate)
+  }
+  he36AdcTuning(tuning?: HE36AdcTuning) {
+    if (!this.metadata.he36AdcTuning) {
+      throw new Error("This firmware does not support ADC timing tests.")
+    }
+    return he36AdcTuning(this.commander, tuning)
   }
   getMacros(params: GetMacrosParams) {
     return getMacros(this.version, this.commander, this.metadata, params)

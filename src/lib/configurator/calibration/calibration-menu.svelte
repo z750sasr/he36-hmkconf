@@ -19,8 +19,15 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import * as KeyTester from "$lib/components/key-tester"
   import Switch from "$lib/components/switch.svelte"
   import { Button } from "$lib/components/ui/button"
+  import { Input } from "$lib/components/ui/input"
   import { keyboardContext } from "$lib/keyboard"
   import { isFeatureAvailable } from "$lib/libhmk"
+  import {
+    HE36_ADC_SAMPLE_CYCLES,
+    HE36_ADC_SETTLE_MAX_US,
+    HE36_ADC_SETTLE_MIN_US,
+    type HE36AdcTuning,
+  } from "$lib/libhmk/commands/he36-adc-tuning"
   import { resource } from "runed"
   import { toast } from "svelte-sonner"
   import { globalStateContext } from "../context.svelte"
@@ -39,6 +46,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       he36ScanStats,
       he36InputSuppression,
       he36ProfileNames,
+      he36AdcTuning: hasAdcTuning,
     },
   } = keyboard
 
@@ -56,6 +64,16 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     slowProfile: boolean
   } | null>(null)
   let changingSuppression = $state(false)
+  let adcTuning = $state<HE36AdcTuning | null>(null)
+  let draftSampleCode = $state(0)
+  let draftSettleUs = $state(0)
+  let loadingAdcTuning = $state(false)
+  let savingAdcTuning = $state(false)
+  let adcTuningDirty = $derived(
+    adcTuning !== null &&
+      (draftSampleCode !== adcTuning.sampleCode ||
+        draftSettleUs !== adcTuning.settleUs),
+  )
   const suppression = resource(
     () => globalState.tab === "calibration" && he36InputSuppression,
     async (active, _, { signal }) => {
@@ -65,6 +83,53 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       return enabled
     },
   )
+
+  async function loadAdcTuning() {
+    if (!keyboard.he36AdcTuning || loadingAdcTuning) return
+    loadingAdcTuning = true
+    try {
+      const tuning = await keyboard.he36AdcTuning()
+      adcTuning = tuning
+      draftSampleCode = tuning.sampleCode
+      draftSettleUs = tuning.settleUs
+    } catch (error) {
+      toast.error(String(error))
+    } finally {
+      loadingAdcTuning = false
+    }
+  }
+
+  async function saveAdcTuning() {
+    if (!keyboard.he36AdcTuning || !adcTuningDirty || savingAdcTuning) return
+    savingAdcTuning = true
+    let staged = false
+    try {
+      const tuning = await keyboard.he36AdcTuning({
+        sampleCode: draftSampleCode,
+        settleUs: draftSettleUs,
+      })
+      staged = true
+      if (!keyboard.saveOnboardSettings) {
+        throw new Error(
+          "This firmware does not support explicit settings save.",
+        )
+      }
+      await keyboard.saveOnboardSettings()
+      adcTuning = tuning
+      draftSampleCode = tuning.sampleCode
+      draftSettleUs = tuning.settleUs
+      toast.success(
+        "ADC settings saved to slow flash. Manually restart the keyboard to apply them.",
+      )
+    } catch (error) {
+      toast.error(String(error))
+      if (staged) {
+        // Keep the draft dirty so Save can be retried if the journal failed.
+      }
+    } finally {
+      savingAdcTuning = false
+    }
+  }
 
   async function changeSuppression(enabled: boolean) {
     if (changingSuppression || !keyboard.he36InputSuppression) return
@@ -134,6 +199,95 @@ this program. If not, see <https://www.gnu.org/licenses/>.
           Retry input suppression
         </Button>
       {/if}
+    {/if}
+    {#if he36LedConfig}
+      <Switch
+        id="pause-analog-info-reads"
+        title="Pause 36-key ADC reads across all keys"
+        description="Stops configurator WebHID snapshots only. Firmware sensing, key detection, and typing continue normally."
+        bind:checked={
+          () => !analogInfoQuery.readsEnabled,
+          (paused) => {
+            analogInfoQuery.readsEnabled = !paused
+          }
+        }
+        disabled={demo}
+      />
+    {/if}
+    {#if hasAdcTuning && keyboard.he36AdcTuning && keyboard.saveOnboardSettings}
+      <div
+        class="border-warning/40 bg-warning/10 flex flex-col gap-3 rounded-lg border p-4"
+      >
+        <div class="space-y-1">
+          <h3 class="text-sm font-semibold">Experimental ADC timing test</h3>
+          <p class="text-sm text-muted-foreground">
+            Values are staged in RAM until you press Save; Save commits the
+            entire experimental slow-flash settings journal. Manually restart
+            the keyboard to apply them. If scanning fails, use the normal
+            recovery process. This is not a qualified calibration range.
+          </p>
+        </div>
+        {#if adcTuning === null}
+          <Button
+            class="w-fit"
+            size="sm"
+            variant="outline"
+            disabled={demo || loadingAdcTuning}
+            onclick={() => void loadAdcTuning()}
+          >
+            {loadingAdcTuning ? "Reading..." : "Read saved test settings"}
+          </Button>
+        {:else}
+          <label class="grid gap-1 text-sm" for="adc-sample-code">
+            ADC sample time
+            <select
+              id="adc-sample-code"
+              class="h-9 rounded-md border border-input bg-background px-2.5"
+              bind:value={draftSampleCode}
+              disabled={demo || savingAdcTuning}
+            >
+              {#each HE36_ADC_SAMPLE_CYCLES as cycles, code}
+                <option value={code}>{cycles} ADC cycles</option>
+              {/each}
+            </select>
+          </label>
+          <label class="grid gap-1 text-sm" for="adc-settle-us">
+            Bank settle window (microseconds)
+            <Input
+              id="adc-settle-us"
+              type="number"
+              min={HE36_ADC_SETTLE_MIN_US}
+              max={HE36_ADC_SETTLE_MAX_US}
+              step="1"
+              bind:value={draftSettleUs}
+              disabled={demo || savingAdcTuning}
+            />
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={demo ||
+                !adcTuningDirty ||
+                savingAdcTuning ||
+                !Number.isInteger(draftSampleCode) ||
+                !Number.isInteger(draftSettleUs) ||
+                draftSettleUs < HE36_ADC_SETTLE_MIN_US ||
+                draftSettleUs > HE36_ADC_SETTLE_MAX_US}
+              onclick={() => void saveAdcTuning()}
+            >
+              {savingAdcTuning ? "Saving..." : "Save ADC test settings"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={demo || savingAdcTuning}
+              onclick={() => void loadAdcTuning()}
+            >
+              Discard / reload
+            </Button>
+          </div>
+        {/if}
+      </div>
     {/if}
     {#if he36ScanStats}
       <p class="text-sm">
