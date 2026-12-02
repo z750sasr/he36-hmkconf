@@ -16,10 +16,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 <script lang="ts">
   import * as KeyboardEditor from "$lib/components/keyboard-editor"
   import { keyboardContext } from "$lib/keyboard"
+  import type { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
   import type { WithoutChildren } from "$lib/utils"
   import type { ComponentProps } from "svelte"
   import { globalStateContext } from "../context.svelte"
   import { analogInfoQueryContext } from "../queries/analog-info-query.svelte"
+  import AdaptiveCalibration from "./adaptive-calibration.svelte"
   import CalibrationKeyboard from "./calibration-keyboard.svelte"
   import CalibrationMenu from "./calibration-menu.svelte"
   import CalibrationMenubar from "./calibration-menubar.svelte"
@@ -29,25 +31,61 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   }: WithoutChildren<ComponentProps<typeof KeyboardEditor.Root>> = $props()
 
   const { tab } = $derived(globalStateContext.get())
-  const { demo } = keyboardContext.get()
+  const keyboard = keyboardContext.get()
+  const { demo } = keyboard
+  let calibration = $state<HE36Calibration | null>(null)
+  let capabilities = $state<Awaited<
+    ReturnType<HE36Calibration["capabilities"]>
+  > | null>(null)
+  let probed = false
+
+  $effect(() => {
+    if (
+      tab !== "calibration" ||
+      demo ||
+      !keyboard.metadata.he36Foundation ||
+      probed
+    )
+      return
+    const controller = keyboard.adaptiveCalibration?.()
+    if (!controller) return
+    probed = true
+    void controller
+      .capabilities()
+      .then((result) => {
+        capabilities = result
+        calibration = controller
+      })
+      .catch(() => {
+        // Older Foundation firmware does not answer this command.
+      })
+  })
 
   const analogInfoQuery = analogInfoQueryContext.get()
 
   $effect(() => {
     if (demo) return
-    analogInfoQuery.enabled = tab === "calibration"
+    analogInfoQuery.enabled = tab === "calibration" && !calibration
   })
 </script>
 
 <KeyboardEditor.Root {...props}>
-  <KeyboardEditor.Pane>
-    <CalibrationKeyboard />
-    <CalibrationMenubar />
-  </KeyboardEditor.Pane>
-  <KeyboardEditor.Handle />
-  <KeyboardEditor.Pane>
-    <KeyboardEditor.Container>
-      <CalibrationMenu />
-    </KeyboardEditor.Container>
-  </KeyboardEditor.Pane>
+  {#if calibration && capabilities}
+    <AdaptiveCalibration
+      api={calibration}
+      {capabilities}
+      active={tab === "calibration"}
+    />
+  {:else}
+    <KeyboardEditor.Pane>
+      <CalibrationKeyboard />
+      <CalibrationMenubar />
+    </KeyboardEditor.Pane>
+    <KeyboardEditor.Handle />
+    <KeyboardEditor.Pane>
+      <KeyboardEditor.Container>
+        <CalibrationMenu />
+      </KeyboardEditor.Container>
+    </KeyboardEditor.Pane>
+  {/if}
 </KeyboardEditor.Root>

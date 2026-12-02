@@ -46,6 +46,7 @@ import {
   he36AdcTuning,
   type HE36AdcTuning,
 } from "$lib/libhmk/commands/he36-adc-tuning"
+import { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
 import {
   getHE36LedColors,
   getHE36ScanStats,
@@ -309,6 +310,10 @@ class HMKKeyboard implements Keyboard {
       throw new Error("Keyboard rejected the threshold.")
     const saved = response.getUint16(2, true)
     return saved & 0x8000 ? saved & max : 0
+  }
+
+  adaptiveCalibration() {
+    return new HE36Calibration(this.commander)
   }
 
   async enterRecovery() {
