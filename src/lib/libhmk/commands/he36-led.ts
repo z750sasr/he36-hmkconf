@@ -69,6 +69,7 @@ export async function he36RgbBrightness(
 
 export type HE36LightingPreferences = {
   capsIndicator: boolean
+  capsColor?: RGB
   timeoutSeconds: number
   blankBoth: boolean
 }
@@ -84,13 +85,23 @@ export async function he36LightingPolicy(
   const seconds = change?.timeoutSeconds ?? 0
   if (!Number.isInteger(seconds) || seconds < 0 || seconds > 86400)
     throw new RangeError("Enter a timeout from 0 to 86400 seconds.")
+  const color = change?.capsColor
+  if (
+    color &&
+    color.some(
+      (value) =>
+        !Number.isInteger(value) || value < 0 || value > HE36_LED_CHANNEL_CAP,
+    )
+  )
+    throw new RangeError("Invalid Caps Lock indicator color.")
   const payload = change
     ? [
-        1,
+        color ? 2 : 1,
         1,
         Number(change.capsIndicator),
         Number(change.blankBoth),
         ...[0, 8, 16, 24].map((shift) => (seconds >>> shift) & 0xff),
+        ...(color ?? []),
       ]
     : [0, 1]
   const response = await commander.sendCommand({
@@ -109,8 +120,15 @@ export async function he36LightingPolicy(
   if (flags > 1 || zone > 1 || timeoutSeconds > 86400)
     throw new Error("Invalid keyboard lighting settings.")
   const runtime = response.getUint8(9)
+  const capsColor: RGB | undefined =
+    runtime & 0x10
+      ? [response.getUint8(10), response.getUint8(11), response.getUint8(12)]
+      : undefined
+  if (capsColor?.some((value) => value > HE36_LED_CHANNEL_CAP))
+    throw new Error("Invalid Caps Lock indicator color response.")
   return {
     capsIndicator: !!(flags & 1),
+    capsColor,
     blankBoth: zone === 1,
     timeoutSeconds,
     hostCaps: runtime & 1 ? !!(response.getUint8(8) & 2) : null,

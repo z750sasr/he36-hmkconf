@@ -1,12 +1,19 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button"
   import { keyboardContext } from "$lib/keyboard"
-  import type { HE36LightingPolicy } from "$lib/libhmk/commands/he36-led"
+  import {
+    he36ColorHex,
+    he36DeviceColor,
+    type HE36LightingPolicy,
+  } from "$lib/libhmk/commands/he36-led"
   import { onMount } from "svelte"
+  import ColorPicker from "./color-picker.svelte"
 
   const keyboard = keyboardContext.get()
   let policy = $state<HE36LightingPolicy>()
   let capsIndicator = $state(false)
+  let capsColor = $state("#ffffff")
+  const deviceColor = $derived(he36DeviceColor(capsColor))
   let timeoutSeconds = $state<number>()
   let blankBoth = $state(false)
   let busy = $state(false)
@@ -20,6 +27,9 @@
   const edited = $derived(
     policy &&
       (policy.capsIndicator !== capsIndicator ||
+        policy.capsColor?.some(
+          (value, index) => deviceColor[index] !== value,
+        ) ||
         policy.timeoutSeconds !== timeoutSeconds ||
         policy.blankBoth !== blankBoth),
   )
@@ -32,11 +42,17 @@
     try {
       const next = await keyboard.he36LightingPolicy(
         apply && timeoutSeconds !== undefined
-          ? { capsIndicator, timeoutSeconds, blankBoth }
+          ? {
+              capsIndicator,
+              capsColor: policy?.capsColor ? deviceColor : undefined,
+              timeoutSeconds,
+              blankBoth,
+            }
           : undefined,
       )
       if (apply || !edited) {
         capsIndicator = next.capsIndicator
+        capsColor = next.capsColor ? he36ColorHex(next.capsColor) : "#ffffff"
         timeoutSeconds = next.timeoutSeconds
         blankBoth = next.blankBoth
       }
@@ -60,6 +76,16 @@
       <input type="checkbox" bind:checked={capsIndicator} disabled={busy} />
       Caps Lock indicator
     </label>
+    {#if policy.capsColor}
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span>Caps Lock color</span>
+        <ColorPicker
+          bind:value={capsColor}
+          label="Caps Lock color"
+          disabled={busy || !capsIndicator}
+        />
+      </div>
+    {/if}
     <div class="flex flex-wrap gap-3">
       <label class="grid gap-1 text-sm">
         LED inactivity timeout (seconds)
@@ -120,7 +146,7 @@
       {/if}
     </div>
   {:else if busy}
-    <p class="text-sm text-muted-foreground">Reading lighting settings?</p>
+    <p class="text-sm text-muted-foreground">Reading lighting settings...</p>
   {:else if error}
     <Button size="sm" variant="outline" onclick={() => update(false)}
       >Retry</Button
