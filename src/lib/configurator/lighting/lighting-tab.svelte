@@ -12,8 +12,13 @@
     HE36_LED_BAR_COUNT,
     he36ColorHex,
     he36DeviceColor,
+    he36LedCaps,
+    type HE36LedCap,
+    type HE36LedCaps,
+    type HE36LedZone,
   } from "$lib/libhmk/commands/he36-led"
   import { Toggle } from "bits-ui"
+  import { untrack } from "svelte"
   import { SvelteSet } from "svelte/reactivity"
   import { displayLayoutContext, globalStateContext } from "../context.svelte"
   import { he36LedQueryContext } from "../queries/he36-led-query.svelte"
@@ -31,9 +36,11 @@
     he36RainbowEffects,
     he36RgbFx,
     he36LightbarHalfSpeed,
+    he36RgbBrightnessExperiment,
+    he36RgbBrightnessPersistent,
   } = keyboard.metadata
   const { he36Reference } = displayLayoutContext.get()
-  const { profile } = $derived(globalStateContext.get())
+  const { profile, tab } = $derived(globalStateContext.get())
   const query = he36LedQueryContext.get()
   const profiles = profileQueryContext.get()
   const keymapQuery = keymapQueryContext.get()
@@ -83,6 +90,47 @@
       editBar = false
     }
   })
+
+  const lightingZones = ["keys", "bar"] as const
+  let brightnessCaps = $state<HE36LedCaps | null>(null)
+  let brightnessBusy = $state(false)
+  let brightnessError = $state("")
+
+  async function loadBrightnessCaps() {
+    if (
+      !he36RgbBrightnessExperiment ||
+      !keyboard.he36RgbBrightness ||
+      brightnessBusy
+    )
+      return
+    brightnessBusy = true
+    brightnessError = ""
+    try {
+      brightnessCaps = await keyboard.he36RgbBrightness()
+    } catch (error) {
+      brightnessError = String(error)
+    } finally {
+      brightnessBusy = false
+    }
+  }
+
+  $effect(() => {
+    if (tab === "lighting" && he36RgbBrightnessExperiment)
+      untrack(() => void loadBrightnessCaps())
+  })
+
+  async function setBrightnessCap(zone: HE36LedZone, cap: HE36LedCap) {
+    if (!keyboard.he36RgbBrightness || !brightnessCaps || brightnessBusy) return
+    brightnessBusy = true
+    brightnessError = ""
+    try {
+      brightnessCaps = await keyboard.he36RgbBrightness({ zone, cap })
+    } catch (error) {
+      brightnessError = String(error)
+    } finally {
+      brightnessBusy = false
+    }
+  }
 
   async function applyColor(zone: "keys" | "bar") {
     const selected = zone === "keys" ? selectedKeys : selectedBar
@@ -161,6 +209,62 @@
 
     {#if error}
       <p class="text-sm text-destructive" role="alert">{error}</p>
+    {/if}
+
+    {#if he36RgbBrightnessExperiment}
+      <section class="flex flex-col gap-2 rounded-lg border p-4">
+        <h3 class="text-sm font-medium">Experimental brightness limits</h3>
+        <p class="text-sm text-muted-foreground">
+          {#if he36RgbBrightnessPersistent}
+            Use Save to keyboard to keep these limits after power-off.
+          {:else}
+            These limits reset to 32 when the keyboard restarts.
+          {/if}
+          The 256 setting uses the maximum 8-bit output of 255. Dense scenes are limited
+          to the original duty budget.
+        </p>
+        {#if brightnessCaps}
+          <div class="flex flex-wrap gap-4">
+            {#each lightingZones as zone (zone)}
+              <label class="grid gap-1 text-sm">
+                {zone === "keys" ? "Keyboard maximum" : "Lightbar maximum"}
+                <select
+                  class="rounded-md border border-input bg-background p-2"
+                  value={brightnessCaps[zone]}
+                  disabled={brightnessBusy}
+                  onchange={(event) => {
+                    const cap = Number(event.currentTarget.value) as HE36LedCap
+                    event.currentTarget.value = String(
+                      brightnessCaps?.[zone] ?? 32,
+                    )
+                    void setBrightnessCap(zone, cap)
+                  }}
+                >
+                  {#each he36LedCaps as cap (cap)}
+                    <option value={cap}>{cap}</option>
+                  {/each}
+                </select>
+              </label>
+            {/each}
+          </div>
+        {:else if brightnessBusy}
+          <p class="text-sm text-muted-foreground">
+            Reading brightness limits...
+          </p>
+        {:else}
+          <Button
+            class="w-fit"
+            variant="outline"
+            size="sm"
+            onclick={loadBrightnessCaps}
+          >
+            Read brightness limits
+          </Button>
+        {/if}
+        {#if brightnessError}
+          <p class="text-sm text-destructive" role="alert">{brightnessError}</p>
+        {/if}
+      </section>
     {/if}
 
     {#if he36RgbEffects && query.layer === 0}

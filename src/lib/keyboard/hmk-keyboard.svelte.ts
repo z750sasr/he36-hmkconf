@@ -47,6 +47,7 @@ import {
   type HE36AdcTuning,
 } from "$lib/libhmk/commands/he36-adc-tuning"
 import { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
+import { he36Diagnostics } from "$lib/libhmk/commands/he36-diagnostics"
 import {
   getHE36LedColors,
   getHE36ScanStats,
@@ -54,9 +55,11 @@ import {
   he36InputSuppression,
   he36MouseSpeed,
   he36ProfileName,
+  he36RgbBrightness,
   he36RgbEffect,
   saveHE36Settings,
   setHE36LedColors,
+  type HE36LedCapChange,
   type HE36LedZone,
   type HE36RgbEffect,
 } from "$lib/libhmk/commands/he36-led"
@@ -246,6 +249,14 @@ class HMKKeyboard implements Keyboard {
       throw new Error("This keyboard does not support HE36 LED configuration")
     }
     return getHE36LedColors(this.commander, zone, profile, layer)
+  }
+
+  he36Diagnostics() {
+    return he36Diagnostics(this.commander)
+  }
+
+  he36RgbBrightness(change?: HE36LedCapChange) {
+    return he36RgbBrightness(this.commander, change)
   }
 
   he36RgbEffect(profile: number, zone: HE36LedZone, effect?: HE36RgbEffect) {

@@ -35,6 +35,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import { calibrationQueryContext } from "../queries/calibration.query.svelte"
   import { optionsQueryContext } from "../queries/options-query.svelte"
   import KeyThreshold from "./key-threshold.svelte"
+  import ScanStats from "./scan-stats.svelte"
 
   const keyboard = keyboardContext.get()
   const {
@@ -43,9 +44,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     metadata: {
       adcResolution,
       he36LedConfig,
-      he36ScanStats,
       he36InputSuppression,
-      he36ProfileNames,
       he36AdcTuning: hasAdcTuning,
     },
   } = keyboard
@@ -58,11 +57,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const globalState = globalStateContext.get()
   const adcMax = (1 << adcResolution) - 1
   const restScale = (value: number) => (he36LedConfig ? adcMax - value : value)
-  let scanStats = $state<{
-    hz: number
-    errors: number
-    slowProfile: boolean
-  } | null>(null)
   let changingSuppression = $state(false)
   let adcTuning = $state<HE36AdcTuning | null>(null)
   let draftSampleCode = $state(0)
@@ -143,35 +137,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       changingSuppression = false
     }
   }
-
-  $effect(() => {
-    if (
-      !he36ScanStats ||
-      !keyboard.getScanStats ||
-      globalState.tab !== "calibration"
-    )
-      return
-    let active = true
-    let pending = false
-    async function refresh() {
-      if (pending) return
-      pending = true
-      try {
-        const stats = await keyboard.getScanStats?.()
-        if (active && stats) scanStats = stats
-      } catch {
-        if (active) scanStats = null
-      } finally {
-        pending = false
-      }
-    }
-    void refresh()
-    const interval = setInterval(refresh, 2000)
-    return () => {
-      active = false
-      clearInterval(interval)
-    }
-  })
 </script>
 
 <div class="grid size-full grid-cols-[minmax(0,1fr)_24rem]">
@@ -289,23 +254,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
         {/if}
       </div>
     {/if}
-    {#if he36ScanStats}
-      <p class="text-sm">
-        Full 36-key scan rate: {scanStats?.hz ? `${scanStats.hz} Hz` : "—"}
-        {#if scanStats}
-          <span class="text-muted-foreground">
-            · ADC stalls since boot: {scanStats.errors}</span
-          >
-        {/if}
-      </p>
-      {#if he36ProfileNames && scanStats}
-        <p class="text-sm text-muted-foreground">
-          Active key configuration · {scanStats.slowProfile
-            ? "Slow flash"
-            : "RAM"}
-        </p>
-      {/if}
-    {/if}
+    <ScanStats active={globalState.tab === "calibration"} />
     {#if !isFeatureAvailable("saveCalibrationThreshold", version)}
       <Switch
         bind:checked={

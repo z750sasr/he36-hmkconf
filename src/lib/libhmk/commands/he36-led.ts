@@ -44,6 +44,29 @@ const HE36_PROFILE_COUNT = 5
 
 export type RGB = [number, number, number]
 export type HE36LedZone = "keys" | "bar"
+export const he36LedCaps = [32, 64, 128, 256] as const
+export type HE36LedCap = (typeof he36LedCaps)[number]
+export type HE36LedCaps = Record<HE36LedZone, HE36LedCap>
+export type HE36LedCapChange = { zone: HE36LedZone; cap: HE36LedCap }
+
+export async function he36RgbBrightness(
+  commander: Commander,
+  change?: HE36LedCapChange,
+): Promise<HE36LedCaps> {
+  const step = change ? he36LedCaps.indexOf(change.cap) : 0
+  if (step < 0) throw new RangeError("Invalid brightness cap.")
+  const response = await commander.sendCommand({
+    command: HMK_Command.HE36_RGB_BRIGHTNESS,
+    payload: change ? [1, 1, change.zone === "keys" ? 0 : 1, step] : [1, 0],
+  })
+  if (response.getUint8(0) !== 1 || response.getUint8(1) !== 0)
+    throw new Error("The keyboard rejected the brightness setting.")
+  const keys = he36LedCaps[response.getUint8(2)]
+  const bar = he36LedCaps[response.getUint8(3)]
+  if (!keys || !bar) throw new Error("Invalid brightness response.")
+  return { keys, bar }
+}
+
 export const he36RgbFxOptions = [
   "Off",
   "Press depth",

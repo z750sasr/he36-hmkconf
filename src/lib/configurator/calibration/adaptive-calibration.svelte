@@ -11,6 +11,7 @@
     calibrationProgress,
     type HE36Calibration,
   } from "$lib/libhmk/commands/he36-calibration"
+  import ScanStats from "./scan-stats.svelte"
 
   type Key = Awaited<ReturnType<HE36Calibration["key"]>>
   type Summary = Awaited<ReturnType<HE36Calibration["page"]>>[number]
@@ -156,6 +157,7 @@
 <KeyboardEditor.Pane>
   <KeyboardEditor.Container>
     <FixedScrollArea class="flex flex-col gap-5 p-4">
+      <ScanStats {active} />
       <Switch
         id="he36-adaptive-automatic"
         title="Automatic calibration"

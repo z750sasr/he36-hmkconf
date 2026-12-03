@@ -59,6 +59,10 @@ export enum HMK_Command {
   HE36_USB_POLLING = 0x97,
   HE36_CALIBRATION_THRESHOLD = 0x98,
   HE36_ADAPTIVE_CALIBRATION = 0xa5,
+  HE36_RGB_BRIGHTNESS = 0xa6,
+  HE36_TRANSPORT_DIAGNOSTICS = 0xa7,
+  // The application and recovery device use separate protocols.
+  HE36_SCAN_TELEMETRY = 0xa0,
   HE36_ENTER_RECOVERY = 0x99,
   HE36_RGB_EFFECT = 0x9a,
   HE36_PROFILE_NAME = 0x9b,

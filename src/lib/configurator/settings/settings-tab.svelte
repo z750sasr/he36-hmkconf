@@ -23,6 +23,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import * as Select from "$lib/components/ui/select"
   import { keyboardContext } from "$lib/keyboard"
   import { isFeatureAvailable } from "$lib/libhmk"
+  import type { HE36DiagnosticGroup } from "$lib/libhmk/commands/he36-diagnostics"
   import {
     he36PollingRates,
     type HE36PollingRate,
@@ -61,6 +62,26 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       return status
     },
   )
+  let diagnostics = $state<HE36DiagnosticGroup[] | null>(null)
+  let diagnosticsBusy = $state(false)
+  let diagnosticsError = $state("")
+  const formatDiagnostic = new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 2,
+  })
+
+  async function refreshDiagnostics() {
+    if (!keyboard.he36Diagnostics || diagnosticsBusy) return
+    diagnosticsBusy = true
+    diagnosticsError = ""
+    try {
+      diagnostics = await keyboard.he36Diagnostics()
+    } catch (error) {
+      diagnosticsError = String(error)
+    } finally {
+      diagnosticsBusy = false
+    }
+  }
+
   let startingRecovery = $state(false)
   async function startRecovery() {
     if (!keyboard.enterRecovery || startingRecovery) return
@@ -173,6 +194,47 @@ this program. If not, see <https://www.gnu.org/licenses/>.
         title="8000Hz Polling Rate"
         description="Enable the 8000Hz polling rate for faster response times, but may increase the CPU usage of the host device. Restart the keyboard to apply changes. This setting applies globally across all profiles."
       />
+    {/if}
+    {#if keyboard.metadata.he36TransportDiagnostics}
+      <section class="grid gap-3 rounded-lg border p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold">Diagnostics</h3>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={diagnosticsBusy}
+            onclick={refreshDiagnostics}
+          >
+            {diagnosticsBusy ? "Reading..." : "Refresh diagnostics"}
+          </Button>
+        </div>
+        <p class="text-sm text-muted-foreground">
+          Read-only snapshot. Counts are since boot. Scan rates use a short
+          sample window.
+        </p>
+        {#if diagnosticsError}
+          <p class="text-sm text-destructive" role="alert">
+            {diagnosticsError}
+          </p>
+        {/if}
+        {#each diagnostics ?? [] as group (group.title)}
+          <details class="rounded-md border p-3">
+            <summary class="cursor-pointer text-sm font-medium"
+              >{group.title}</summary
+            >
+            <dl
+              class="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums"
+            >
+              {#each group.readings as [label, value, unit] (label)}
+                <dt>{label}</dt>
+                <dd class="text-right">
+                  {formatDiagnostic.format(value)}{unit ? " " + unit : ""}
+                </dd>
+              {/each}
+            </dl>
+          </details>
+        {/each}
+      </section>
     {/if}
     <div class="flex flex-col gap-2">
       <div class="grid text-sm text-wrap">
