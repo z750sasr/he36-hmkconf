@@ -62,6 +62,7 @@ export enum HMK_Command {
   HE36_RGB_BRIGHTNESS = 0xa6,
   HE36_TRANSPORT_DIAGNOSTICS = 0xa7,
   HE36_USB_STATUS_PAGES = 0xa8,
+  HE36_LIGHTING_POLICY = 0xa9,
   // The application and recovery device use separate protocols.
   HE36_SCAN_TELEMETRY = 0xa0,
   HE36_ENTER_RECOVERY = 0x99,

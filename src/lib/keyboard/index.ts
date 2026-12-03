@@ -21,6 +21,8 @@ import type { HE36AdcTuning } from "$lib/libhmk/commands/he36-adc-tuning"
 import type { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
 import type { HE36DiagnosticGroup, HE36UsbStatus } from "$lib/libhmk/commands/he36-diagnostics"
 import type {
+  HE36LightingPolicy,
+  HE36LightingPreferences,
   HE36LedCapChange,
   HE36LedCaps,
   HE36LedZone,
@@ -134,6 +136,8 @@ export type KeyboardAction = {
   he36UsbStatus?(): Promise<HE36UsbStatus>
   he36Diagnostics?(): Promise<HE36DiagnosticGroup[]>
   he36RgbBrightness?(change?: HE36LedCapChange): Promise<HE36LedCaps>
+  he36LightingPolicy?(change?: HE36LightingPreferences): Promise<HE36LightingPolicy>
+  he36LightingPending?: boolean
   he36RgbEffect?(
     profile: number,
     zone: HE36LedZone,

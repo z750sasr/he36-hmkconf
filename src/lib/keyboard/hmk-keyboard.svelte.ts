@@ -53,12 +53,15 @@ import {
   getHE36ScanStats,
   he36ActivateProfile,
   he36InputSuppression,
+  he36LightingPolicy,
   he36MouseSpeed,
   he36ProfileName,
   he36RgbBrightness,
   he36RgbEffect,
   saveHE36Settings,
   setHE36LedColors,
+  type HE36LightingPolicy,
+  type HE36LightingPreferences,
   type HE36LedCapChange,
   type HE36LedZone,
   type HE36RgbEffect,
@@ -117,6 +120,8 @@ type HMKKeyboardProps = {
 class HMKKeyboard implements Keyboard {
   id: string
   demo = false
+  he36LightingPending = $state(false)
+  #initialLightingPolicy?: Promise<HE36LightingPolicy | undefined>
   version: number
   metadata: KeyboardMetadata
   commander: Commander
@@ -134,6 +139,10 @@ class HMKKeyboard implements Keyboard {
     this.metadata = metadata
     this.commander = commander
     this.onDisconnect = onDisconnect
+    if (metadata.he36LightingPolicy)
+      this.#initialLightingPolicy = he36LightingPolicy(commander).catch(
+        () => undefined,
+      )
     navigator.hid.addEventListener("disconnect", this.#handleDisconnect)
   }
 
@@ -238,11 +247,12 @@ class HMKKeyboard implements Keyboard {
   setGamepadOptions(params: SetGamepadOptionsParams) {
     return setGamepadOptions(this.commander, params)
   }
-  saveOnboardSettings() {
+  async saveOnboardSettings() {
     if (!this.metadata.he36PersistentSettings) {
       throw new Error("This keyboard does not support onboard save.")
     }
-    return saveHE36Settings(this.commander)
+    await saveHE36Settings(this.commander)
+    this.he36LightingPending = false
   }
   getHE36LedColors({ profile, zone, layer = 0 }: GetHE36LedColorsParams) {
     if (!this.metadata.he36LedConfig) {
@@ -257,6 +267,18 @@ class HMKKeyboard implements Keyboard {
 
   he36Diagnostics() {
     return he36Diagnostics(this.commander)
+  }
+
+  async he36LightingPolicy(change?: HE36LightingPreferences) {
+    const initial = this.#initialLightingPolicy
+    this.#initialLightingPolicy = undefined
+    if (!change && initial) {
+      const settings = await initial
+      if (settings) return settings
+    }
+    const settings = await he36LightingPolicy(this.commander, change)
+    if (change) this.he36LightingPending = true
+    return settings
   }
 
   he36RgbBrightness(change?: HE36LedCapChange) {

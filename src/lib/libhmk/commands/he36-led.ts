@@ -67,6 +67,57 @@ export async function he36RgbBrightness(
   return { keys, bar }
 }
 
+export type HE36LightingPreferences = {
+  capsIndicator: boolean
+  timeoutSeconds: number
+  blankBoth: boolean
+}
+export type HE36LightingPolicy = HE36LightingPreferences & {
+  hostCaps: boolean | null
+  timedOut: boolean
+}
+
+export async function he36LightingPolicy(
+  commander: Commander,
+  change?: HE36LightingPreferences,
+): Promise<HE36LightingPolicy> {
+  const seconds = change?.timeoutSeconds ?? 0
+  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 86400)
+    throw new RangeError("Enter a timeout from 0 to 86400 seconds.")
+  const payload = change
+    ? [
+        1,
+        1,
+        Number(change.capsIndicator),
+        Number(change.blankBoth),
+        ...[0, 8, 16, 24].map((shift) => (seconds >>> shift) & 0xff),
+      ]
+    : [0, 1]
+  const response = await commander.sendCommand({
+    command: HMK_Command.HE36_LIGHTING_POLICY,
+    payload,
+  })
+  if (
+    response.byteLength !== 63 ||
+    response.getUint8(0) !== 0 ||
+    response.getUint8(1) !== 1
+  )
+    throw new Error("The keyboard could not return the lighting settings.")
+  const flags = response.getUint8(2)
+  const zone = response.getUint8(3)
+  const timeoutSeconds = response.getUint32(4, true)
+  if (flags > 1 || zone > 1 || timeoutSeconds > 86400)
+    throw new Error("Invalid keyboard lighting settings.")
+  const runtime = response.getUint8(9)
+  return {
+    capsIndicator: !!(flags & 1),
+    blankBoth: zone === 1,
+    timeoutSeconds,
+    hostCaps: runtime & 1 ? !!(response.getUint8(8) & 2) : null,
+    timedOut: !!(runtime & 2),
+  }
+}
+
 export const he36RgbFxOptions = [
   "Off",
   "Press depth",

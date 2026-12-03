@@ -25,6 +25,7 @@
   import { keymapQueryContext } from "../queries/keymap-query.svelte"
   import { profileQueryContext } from "../queries/profile-query.svelte"
   import ColorPicker from "./color-picker.svelte"
+  import LightingPolicy from "./lighting-policy.svelte"
   import RgbEffectControls from "./rgb-effect-controls.svelte"
 
   const keyboard = keyboardContext.get()
@@ -209,6 +210,10 @@
 
     {#if error}
       <p class="text-sm text-destructive" role="alert">{error}</p>
+    {/if}
+
+    {#if keyboard.metadata.he36LightingPolicy && keyboard.he36LightingPolicy && tab === "lighting"}
+      <LightingPolicy />
     {/if}
 
     {#if he36RgbBrightnessExperiment}

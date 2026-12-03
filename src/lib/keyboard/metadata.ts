@@ -108,6 +108,7 @@ export const keyboardMetadataSchema = z
     he36RgbBrightnessExperiment: z.boolean().default(false),
     he36RgbBrightnessPersistent: z.boolean().default(false),
     he36UsbStatusPages: z.boolean().default(false),
+    he36LightingPolicy: z.boolean().default(false),
     he36TransportDiagnostics: z.boolean().default(false),
     he36ProfileNames: z.boolean().default(false),
     he36InputSuppression: z.boolean().default(false),
