@@ -74,14 +74,22 @@ export async function he36Diagnostics(
     page(commander, HMK_Command.HE36_TRANSPORT_DIAGNOSTICS, index)
   const configuration = await scan(0)
   const usb = await transport(0)
-  const keys = await transport(1)
-  const bar = await transport(2)
+  const sampleRgb = async (index: number) => {
+    const started = performance.now()
+    const values = await transport(index)
+    const time = (started + performance.now()) / 2
+    return { values, time }
+  }
+  const firstKeys = await sampleRgb(1)
+  const firstBar = await sampleRgb(2)
   const time1 = await scan(2)
   const time2 = await scan(3)
   const timing = await scan(4)
   const first = await scan(1)
   await new Promise<void>((resolve) => setTimeout(resolve, 350))
   const last = await scan(1)
+  const lastKeys = await sampleRgb(1)
+  const lastBar = await sampleRgb(2)
   const tickHz = configuration[13]
   const ticks = elapsed(first[0], last[0])
   if (!tickHz || !ticks)
@@ -89,11 +97,21 @@ export async function he36Diagnostics(
   const rate = (i: number) => (elapsed(first[i], last[i]) * tickHz) / ticks
   const us = (ticks: number) => (ticks * 1_000_000) / tickHz
 
-  function rgbGroup(title: string, values: number[]): HE36DiagnosticGroup {
+  function rgbGroup(
+    title: string,
+    first: Awaited<ReturnType<typeof sampleRgb>>,
+    last: Awaited<ReturnType<typeof sampleRgb>>,
+  ): HE36DiagnosticGroup {
+    const { values } = last
+    const fps = (index: number) =>
+      (elapsed(first.values[index], values[index]) * 1000) /
+      (last.time - first.time)
     return {
       title,
       readings: [
-        ["Last completed frame rate", values[14] / 1000, "FPS"],
+        ["Scheduled rate (sampled)", fps(0), "FPS"],
+        ["Rendered rate (sampled)", fps(1), "FPS"],
+        ["Completed DMA rate (sampled)", fps(5), "FPS"],
         ...rgbNames.map((label, i): Reading => [label, values[i]]),
         ["Maximum render time", us(values[10]), "µs"],
         ["Maximum encoding time", values[11], "µs"],
@@ -127,8 +145,8 @@ export async function he36Diagnostics(
         ["Queue age limit", usb[12], "ms"],
       ],
     },
-    rgbGroup("Keyboard RGB", keys),
-    rgbGroup("Lightbar RGB", bar),
+    rgbGroup("Keyboard RGB", firstKeys, lastKeys),
+    rgbGroup("Lightbar RGB", firstBar, lastBar),
   ]
 }
 
