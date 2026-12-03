@@ -19,7 +19,7 @@ import type { HMK_AdvancedKey } from "$lib/libhmk/advanced-keys"
 import type { HMK_AnalogInfo } from "$lib/libhmk/commands"
 import type { HE36AdcTuning } from "$lib/libhmk/commands/he36-adc-tuning"
 import type { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
-import type { HE36DiagnosticGroup } from "$lib/libhmk/commands/he36-diagnostics"
+import type { HE36DiagnosticGroup, HE36UsbStatus } from "$lib/libhmk/commands/he36-diagnostics"
 import type {
   HE36LedCapChange,
   HE36LedCaps,
@@ -131,6 +131,7 @@ export type KeyboardAction = {
   setGamepadOptions(params: SetGamepadOptionsParams): Promise<void>
   getHE36LedColors(params: GetHE36LedColorsParams): Promise<RGB[]>
   setHE36LedColors(params: SetHE36LedColorsParams): Promise<void>
+  he36UsbStatus?(): Promise<HE36UsbStatus>
   he36Diagnostics?(): Promise<HE36DiagnosticGroup[]>
   he36RgbBrightness?(change?: HE36LedCapChange): Promise<HE36LedCaps>
   he36RgbEffect?(

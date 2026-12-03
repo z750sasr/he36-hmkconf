@@ -35,6 +35,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import { globalStateContext, persistedStateContext } from "../context.svelte"
   import { optionsQueryContext } from "../queries/options-query.svelte"
   import { profileQueryContext } from "../queries/profile-query.svelte"
+  import UsbStatus from "./usb-status.svelte"
 
   const {
     class: className,
@@ -194,6 +195,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
         title="8000Hz Polling Rate"
         description="Enable the 8000Hz polling rate for faster response times, but may increase the CPU usage of the host device. Restart the keyboard to apply changes. This setting applies globally across all profiles."
       />
+    {/if}
+    {#if keyboard.metadata.he36UsbStatusPages}
+      <UsbStatus active={globalState.tab === "settings"} />
     {/if}
     {#if keyboard.metadata.he36TransportDiagnostics}
       <section class="grid gap-3 rounded-lg border p-4">

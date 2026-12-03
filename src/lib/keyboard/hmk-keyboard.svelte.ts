@@ -47,7 +47,7 @@ import {
   type HE36AdcTuning,
 } from "$lib/libhmk/commands/he36-adc-tuning"
 import { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
-import { he36Diagnostics } from "$lib/libhmk/commands/he36-diagnostics"
+import { he36Diagnostics, he36UsbStatus } from "$lib/libhmk/commands/he36-diagnostics"
 import {
   getHE36LedColors,
   getHE36ScanStats,
@@ -249,6 +249,10 @@ class HMKKeyboard implements Keyboard {
       throw new Error("This keyboard does not support HE36 LED configuration")
     }
     return getHE36LedColors(this.commander, zone, profile, layer)
+  }
+
+  he36UsbStatus() {
+    return he36UsbStatus(this.commander)
   }
 
   he36Diagnostics() {

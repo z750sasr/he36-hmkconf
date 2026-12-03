@@ -131,3 +131,50 @@ export async function he36Diagnostics(
     rgbGroup("Lightbar RGB", bar),
   ]
 }
+
+export async function he36UsbStatus(commander: Commander) {
+  const read = async (index: number) => {
+    const r = await commander.sendCommand({
+      command: HMK_Command.HE36_USB_STATUS_PAGES,
+      payload: [0, index, 1],
+    })
+    if (r.byteLength !== 63 || r.getUint8(0) || r.getUint8(1) !== 1 ||
+        r.getUint8(2) !== index || r.getUint8(3) !== 3)
+      throw new Error("Invalid USB diagnostics response.")
+    return Array.from({ length: 14 }, (_, i) => r.getUint32(7 + i * 4, true))
+  }
+  const cfg = await read(0)
+  const io = await read(1)
+  const queue = await read(2)
+  const supportedRates = [0, 8000, 4000, 2000, 1000, 500, 250, 125]
+  const interval = cfg[0] === 2 ? 125 * 2 ** Math.max(0, cfg[3] - 1) : cfg[3] * 1000
+  return {
+    completed: io[3],
+    readings: [
+      ["USB speed", ["Unconfigured", "Full speed", "High speed"][cfg[0]] ?? "Unknown"],
+      ["Requested polling", String(supportedRates[cfg[1]]) + " Hz"],
+      ["Active boot configuration", String(supportedRates[cfg[2]]) + " Hz"],
+      ["Descriptor interval", cfg[3] + " (" + interval + " us)"],
+      ["Mounted", cfg[4] ? "Yes" : "No"],
+      ["Suspended", cfg[5] ? "Yes" : "No"],
+      ["Host keyboard protocol", cfg[6] === 0 ? "Boot" : "Report"],
+      ["Active keyboard report size", cfg[7] + " bytes"],
+      ["Idle interval", cfg[8] ? cfg[8] + " ms" : "On change"],
+      ...["Submission attempts", "Accepted submissions", "Rejected submissions",
+        "Successful reports", "Failed reports", "Unexpected completions",
+        "Invalid completion lengths", "Endpoint ready without completion"].map((label, i) => [label, io[i]]),
+      ["Transfer in flight", io[8] ? "Yes" : "No"],
+      ["Maximum pending time", io[9] + " ms"],
+      ["Queue depth / capacity", queue[0] + " / " + queue[2]],
+      ["Queue high-water mark", queue[1]],
+      ["Queue overflows", queue[3]],
+      ["Expired queue records", queue[4]],
+      ["Discarded queue records", queue[5]],
+      ["Commits during resynchronization", queue[6]],
+      ["Neutral resynchronizations", queue[7]],
+      ["Maximum queue wait", queue[8] + " ms"],
+      ["Queue age limit", queue[9] + " ms"],
+    ] as [string, number | string][],
+  }
+}
+export type HE36UsbStatus = Awaited<ReturnType<typeof he36UsbStatus>>
