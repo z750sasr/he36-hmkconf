@@ -6,17 +6,16 @@
   import { selectHMKDevice } from "$lib/keyboard/device"
   import { connect as connectKeyboard } from "$lib/keyboard/hmk-keyboard.svelte"
   import { HMK_Command } from "$lib/libhmk/commands"
+  import { availableFirmware, type BundledFirmware } from "./firmware"
 
   const appStart = 0x08000100
   const capacity = 0x1de00
   const pageSize = 256
-  const bundledPath = "/firmware/he36-xinput-performance-f8ead6f2.bin"
-  const bundledSha256 =
-    "f8ead6f2e0b04cd9ef1932f0e937cd8bf044b171f40c4693703cb50360a8c085"
   let device = $state<HIDDevice>()
   let fileInput = $state<HTMLInputElement>()
   let image = $state<Uint8Array>()
   let fileName = $state("")
+  let selectedFirmware = $state<BundledFirmware["path"]>()
   let busy = $state(false)
   let ready = $state(false)
   let progress = $state(0)
@@ -50,10 +49,15 @@
       throw new Error("Invalid HE36 application size.")
   }
 
-  async function selectImage(name: string, read?: () => Promise<ArrayBuffer>) {
+  async function selectImage(
+    name: string,
+    read?: () => Promise<ArrayBuffer>,
+    firmwarePath?: BundledFirmware["path"],
+  ) {
     if (busy) return
     image = undefined
     fileName = ""
+    selectedFirmware = undefined
     finished = false
     restarted = false
     progress = 0
@@ -83,6 +87,7 @@
         )
       image = bytes
       fileName = name
+      selectedFirmware = firmwarePath
     } catch (reason) {
       error = String(reason)
     } finally {
@@ -101,23 +106,27 @@
     )
   }
 
-  function selectBundledFirmware() {
+  function selectBundledFirmware(firmware: BundledFirmware) {
     if (busy) return
     if (fileInput) fileInput.value = ""
-    return selectImage("XInput performance firmware", async () => {
-      const response = await fetch(asset(bundledPath))
-      if (!response.ok)
-        throw new Error("Could not download the bundled firmware.")
-      const bytes = await response.arrayBuffer()
-      validateImageSize(bytes.byteLength)
-      const digest = Array.from(
-        new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
-        (byte) => byte.toString(16).padStart(2, "0"),
-      ).join("")
-      if (digest !== bundledSha256)
-        throw new Error("The bundled firmware failed its integrity check.")
-      return bytes
-    })
+    return selectImage(
+      firmware.name,
+      async () => {
+        const response = await fetch(asset(firmware.path))
+        if (!response.ok)
+          throw new Error("Could not download the bundled firmware.")
+        const bytes = await response.arrayBuffer()
+        validateImageSize(bytes.byteLength)
+        const digest = Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+          (byte) => byte.toString(16).padStart(2, "0"),
+        ).join("")
+        if (digest !== firmware.sha256)
+          throw new Error("The bundled firmware failed its integrity check.")
+        return bytes
+      },
+      firmware.path,
+    )
   }
 
   async function enterBootloader() {
@@ -295,8 +304,8 @@
   <h1 class="text-3xl font-semibold">HE36 USB recovery</h1>
   <p class="text-muted-foreground">
     Enter the bootloader from normal mode or connect a keyboard already in
-    recovery. Then choose the bundled XInput test build or your own Foundation
-    application BIN.
+    recovery. Then choose an available build or your own Foundation application
+    BIN.
   </p>
   <div class="grid gap-4 rounded-lg border p-5">
     <Button
@@ -317,9 +326,24 @@
     {#if ready}<p role="status" class="text-sm">
         HE36 Recovery connected.
       </p>{/if}
-    <Button variant="outline" onclick={selectBundledFirmware} disabled={busy}>
-      Use XInput performance firmware
-    </Button>
+    <fieldset class="grid gap-2">
+      <legend class="mb-2 text-sm font-medium">Available firmware</legend>
+      {#each availableFirmware as firmware (firmware.path)}
+        <Button
+          type="button"
+          variant={selectedFirmware === firmware.path ? "secondary" : "outline"}
+          class="h-auto flex-col items-start gap-1 p-3 text-left whitespace-normal"
+          aria-pressed={selectedFirmware === firmware.path}
+          disabled={busy}
+          onclick={() => selectBundledFirmware(firmware)}
+        >
+          <span>{firmware.name}</span>
+          <span class="text-xs font-normal text-muted-foreground"
+            >{firmware.description}</span
+          >
+        </Button>
+      {/each}
+    </fieldset>
     <label class="grid gap-2 text-sm">
       Application BIN
       <input

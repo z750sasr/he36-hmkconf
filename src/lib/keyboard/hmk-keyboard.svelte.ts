@@ -47,7 +47,10 @@ import {
   type HE36AdcTuning,
 } from "$lib/libhmk/commands/he36-adc-tuning"
 import { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
-import { he36Diagnostics, he36UsbStatus } from "$lib/libhmk/commands/he36-diagnostics"
+import {
+  he36Diagnostics,
+  he36UsbStatus,
+} from "$lib/libhmk/commands/he36-diagnostics"
 import {
   getHE36LedColors,
   getHE36ScanStats,
@@ -60,10 +63,10 @@ import {
   he36RgbEffect,
   saveHE36Settings,
   setHE36LedColors,
-  type HE36LightingPolicy,
-  type HE36LightingPreferences,
   type HE36LedCapChange,
   type HE36LedZone,
+  type HE36LightingPolicy,
+  type HE36LightingPreferences,
   type HE36RgbEffect,
 } from "$lib/libhmk/commands/he36-led"
 import {
@@ -111,6 +114,7 @@ import type { KeyboardMetadata } from "./metadata"
 
 type HMKKeyboardProps = {
   id: string
+  serial: string
   version: number
   metadata: KeyboardMetadata
   commander: Commander
@@ -119,6 +123,7 @@ type HMKKeyboardProps = {
 
 class HMKKeyboard implements Keyboard {
   id: string
+  readonly serial: string
   demo = false
   he36LightingPending = $state(false)
   #initialLightingPolicy?: Promise<HE36LightingPolicy | undefined>
@@ -129,12 +134,14 @@ class HMKKeyboard implements Keyboard {
 
   constructor({
     id,
+    serial,
     version,
     metadata,
     commander,
     onDisconnect,
   }: HMKKeyboardProps) {
     this.id = id
+    this.serial = serial
     this.version = version
     this.metadata = metadata
     this.commander = commander
@@ -399,6 +406,7 @@ export async function connect(
     const metadata = await getMetadata(commander)
     return new HMKKeyboard({
       id: `${displayUInt16(commander.hidDevice.vendorId)}-${displayUInt16(commander.hidDevice.productId)}-${serial}`,
+      serial,
       version,
       metadata,
       commander,

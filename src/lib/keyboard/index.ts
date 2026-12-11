@@ -19,13 +19,16 @@ import type { HMK_AdvancedKey } from "$lib/libhmk/advanced-keys"
 import type { HMK_AnalogInfo } from "$lib/libhmk/commands"
 import type { HE36AdcTuning } from "$lib/libhmk/commands/he36-adc-tuning"
 import type { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
-import type { HE36DiagnosticGroup, HE36UsbStatus } from "$lib/libhmk/commands/he36-diagnostics"
 import type {
-  HE36LightingPolicy,
-  HE36LightingPreferences,
+  HE36DiagnosticGroup,
+  HE36UsbStatus,
+} from "$lib/libhmk/commands/he36-diagnostics"
+import type {
   HE36LedCapChange,
   HE36LedCaps,
   HE36LedZone,
+  HE36LightingPolicy,
+  HE36LightingPreferences,
   HE36RgbEffect,
   HE36RgbEffectStatus,
   RGB,
@@ -82,6 +85,7 @@ export type SetHE36LedColorsParams = GetHE36LedColorsParams & {
 
 export type KeyboardState = {
   id: string
+  serial?: string
   version: number
   metadata: KeyboardMetadata
   demo: boolean
@@ -136,7 +140,9 @@ export type KeyboardAction = {
   he36UsbStatus?(): Promise<HE36UsbStatus>
   he36Diagnostics?(): Promise<HE36DiagnosticGroup[]>
   he36RgbBrightness?(change?: HE36LedCapChange): Promise<HE36LedCaps>
-  he36LightingPolicy?(change?: HE36LightingPreferences): Promise<HE36LightingPolicy>
+  he36LightingPolicy?(
+    change?: HE36LightingPreferences,
+  ): Promise<HE36LightingPolicy>
   he36LightingPending?: boolean
   he36RgbEffect?(
     profile: number,

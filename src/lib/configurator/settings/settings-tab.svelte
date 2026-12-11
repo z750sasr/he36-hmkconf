@@ -117,6 +117,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   {...props}
 >
   <FixedScrollArea class="flex flex-col gap-4 p-4">
+    {#if keyboard.serial}
+      <dl class="grid gap-1 text-sm">
+        <dt class="font-semibold">Serial number</dt>
+        <dd><code class="break-all select-all">{keyboard.serial}</code></dd>
+      </dl>
+    {/if}
     {#if keyboard.metadata.he36LedConfig}
       <div class="grid gap-2 text-sm">
         <label class="font-semibold" for="keyboard-logo">Keyboard logo</label>
