@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from "$app/paths"
+  import { asset, resolve } from "$app/paths"
   import { Button } from "$lib/components/ui/button"
   import type { Keyboard } from "$lib/keyboard"
   import { Commander } from "$lib/keyboard/commander"
@@ -10,7 +10,11 @@
   const appStart = 0x08000100
   const capacity = 0x1de00
   const pageSize = 256
+  const bundledPath = "/firmware/he36-xinput-performance-f8ead6f2.bin"
+  const bundledSha256 =
+    "f8ead6f2e0b04cd9ef1932f0e937cd8bf044b171f40c4693703cb50360a8c085"
   let device = $state<HIDDevice>()
+  let fileInput = $state<HTMLInputElement>()
   let image = $state<Uint8Array>()
   let fileName = $state("")
   let busy = $state(false)
@@ -41,18 +45,24 @@
     return (crc ^ 0xffffffff) >>> 0
   }
 
-  async function selectFile(file: File | undefined) {
+  function validateImageSize(size: number) {
+    if (size < 512 || size > capacity || size % 4)
+      throw new Error("Invalid HE36 application size.")
+  }
+
+  async function selectImage(name: string, read?: () => Promise<ArrayBuffer>) {
+    if (busy) return
     image = undefined
     fileName = ""
     finished = false
     restarted = false
     progress = 0
     error = ""
-    if (!file) return
+    if (!read) return
+    busy = true
     try {
-      if (file.size < 512 || file.size > capacity || file.size % 4)
-        throw new Error("Invalid HE36 application size.")
-      const bytes = new Uint8Array(await file.arrayBuffer())
+      const bytes = new Uint8Array(await read())
+      validateImageSize(bytes.length)
       const view = new DataView(bytes.buffer)
       const upper = view.getUint32(0, true)
       const lower = view.getInt32(4, true)
@@ -72,10 +82,42 @@
           "Use an HE36 Foundation application BIN linked at 0x08000100.",
         )
       image = bytes
-      fileName = file.name
+      fileName = name
     } catch (reason) {
       error = String(reason)
+    } finally {
+      busy = false
     }
+  }
+
+  function selectFile(file: File | undefined) {
+    return selectImage(
+      file?.name ?? "",
+      file &&
+        (async () => {
+          validateImageSize(file.size)
+          return file.arrayBuffer()
+        }),
+    )
+  }
+
+  function selectBundledFirmware() {
+    if (busy) return
+    if (fileInput) fileInput.value = ""
+    return selectImage("XInput performance firmware", async () => {
+      const response = await fetch(asset(bundledPath))
+      if (!response.ok)
+        throw new Error("Could not download the bundled firmware.")
+      const bytes = await response.arrayBuffer()
+      validateImageSize(bytes.byteLength)
+      const digest = Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("")
+      if (digest !== bundledSha256)
+        throw new Error("The bundled firmware failed its integrity check.")
+      return bytes
+    })
   }
 
   async function enterBootloader() {
@@ -253,7 +295,8 @@
   <h1 class="text-3xl font-semibold">HE36 USB recovery</h1>
   <p class="text-muted-foreground">
     Enter the bootloader from normal mode or connect a keyboard already in
-    recovery. Then choose the Foundation application BIN.
+    recovery. Then choose the bundled XInput test build or your own Foundation
+    application BIN.
   </p>
   <div class="grid gap-4 rounded-lg border p-5">
     <Button
@@ -274,9 +317,13 @@
     {#if ready}<p role="status" class="text-sm">
         HE36 Recovery connected.
       </p>{/if}
+    <Button variant="outline" onclick={selectBundledFirmware} disabled={busy}>
+      Use XInput performance firmware
+    </Button>
     <label class="grid gap-2 text-sm">
       Application BIN
       <input
+        bind:this={fileInput}
         type="file"
         accept=".bin"
         disabled={busy}
