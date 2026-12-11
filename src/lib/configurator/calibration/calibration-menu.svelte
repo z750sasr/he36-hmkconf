@@ -28,12 +28,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     HE36_ADC_SETTLE_MIN_US,
     type HE36AdcTuning,
   } from "$lib/libhmk/commands/he36-adc-tuning"
-  import { resource } from "runed"
   import { toast } from "svelte-sonner"
   import { globalStateContext } from "../context.svelte"
   import { analogInfoQueryContext } from "../queries/analog-info-query.svelte"
   import { calibrationQueryContext } from "../queries/calibration.query.svelte"
   import { optionsQueryContext } from "../queries/options-query.svelte"
+  import InputSuppression from "./input-suppression.svelte"
   import KeyThreshold from "./key-threshold.svelte"
   import ScanStats from "./scan-stats.svelte"
 
@@ -41,12 +41,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const {
     demo,
     version,
-    metadata: {
-      adcResolution,
-      he36LedConfig,
-      he36InputSuppression,
-      he36AdcTuning: hasAdcTuning,
-    },
+    metadata: { adcResolution, he36LedConfig, he36AdcTuning: hasAdcTuning },
   } = keyboard
 
   const analogInfoQuery = analogInfoQueryContext.get()
@@ -57,7 +52,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const globalState = globalStateContext.get()
   const adcMax = (1 << adcResolution) - 1
   const restScale = (value: number) => (he36LedConfig ? adcMax - value : value)
-  let changingSuppression = $state(false)
   let adcTuning = $state<HE36AdcTuning | null>(null)
   let draftSampleCode = $state(0)
   let draftSettleUs = $state(0)
@@ -67,15 +61,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     adcTuning !== null &&
       (draftSampleCode !== adcTuning.sampleCode ||
         draftSettleUs !== adcTuning.settleUs),
-  )
-  const suppression = resource(
-    () => globalState.tab === "calibration" && he36InputSuppression,
-    async (active, _, { signal }) => {
-      if (!active) return
-      const enabled = await keyboard.he36InputSuppression?.()
-      signal.throwIfAborted()
-      return enabled
-    },
   )
 
   async function loadAdcTuning() {
@@ -124,47 +109,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       savingAdcTuning = false
     }
   }
-
-  async function changeSuppression(enabled: boolean) {
-    if (changingSuppression || !keyboard.he36InputSuppression) return
-    changingSuppression = true
-    try {
-      suppression.mutate(await keyboard.he36InputSuppression(enabled))
-    } catch (error) {
-      toast.error(String(error))
-      await suppression.refetch()
-    } finally {
-      changingSuppression = false
-    }
-  }
 </script>
 
 <div class="grid size-full grid-cols-[minmax(0,1fr)_24rem]">
   <FixedScrollArea class="flex flex-col gap-4 p-4">
-    {#if he36InputSuppression}
-      <Switch
-        id="suppress-keyboard-input"
-        title="Suppress host input"
-        description="Pause keyboard, mouse, media, and gamepad input. Hall readings and WebHID controls stay active."
-        bind:checked={
-          () => suppression.current ?? false,
-          (enabled) => void changeSuppression(enabled)
-        }
-        disabled={demo ||
-          changingSuppression ||
-          suppression.current === undefined}
-      />
-      {#if suppression.error}
-        <Button
-          class="w-fit"
-          variant="outline"
-          size="sm"
-          onclick={() => suppression.refetch()}
-        >
-          Retry input suppression
-        </Button>
-      {/if}
-    {/if}
+    <InputSuppression active={globalState.tab === "calibration"} />
     {#if he36LedConfig}
       <Switch
         id="pause-analog-info-reads"
@@ -211,7 +160,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
               bind:value={draftSampleCode}
               disabled={demo || savingAdcTuning}
             >
-              {#each HE36_ADC_SAMPLE_CYCLES as cycles, code}
+              {#each HE36_ADC_SAMPLE_CYCLES as cycles, code (code)}
                 <option value={code}>{cycles} ADC cycles</option>
               {/each}
             </select>

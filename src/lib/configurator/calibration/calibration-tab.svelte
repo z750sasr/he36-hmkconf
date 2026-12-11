@@ -34,6 +34,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const keyboard = keyboardContext.get()
   const { demo } = keyboard
   let calibration = $state<HE36Calibration | null>(null)
+  let showReadings = $state(false)
   let capabilities = $state<Awaited<
     ReturnType<HE36Calibration["capabilities"]>
   > | null>(null)
@@ -65,7 +66,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
   $effect(() => {
     if (demo) return
-    analogInfoQuery.enabled = tab === "calibration" && !calibration
+    analogInfoQuery.enabled =
+      tab === "calibration" && (!calibration || showReadings)
+    return () => {
+      analogInfoQuery.enabled = false
+    }
   })
 </script>
 
@@ -74,6 +79,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     <AdaptiveCalibration
       api={calibration}
       {capabilities}
+      bind:showReadings
       active={tab === "calibration"}
     />
   {:else}

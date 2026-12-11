@@ -11,21 +11,27 @@
     calibrationProgress,
     type HE36Calibration,
   } from "$lib/libhmk/commands/he36-calibration"
+  import { analogInfoQueryContext } from "../queries/analog-info-query.svelte"
+  import CalibrationKeyboard from "./calibration-keyboard.svelte"
+  import InputSuppression from "./input-suppression.svelte"
   import ScanStats from "./scan-stats.svelte"
 
   type Key = Awaited<ReturnType<HE36Calibration["key"]>>
   type Summary = Awaited<ReturnType<HE36Calibration["page"]>>[number]
   type Status = Awaited<ReturnType<HE36Calibration["status"]>>
   type Save = Awaited<ReturnType<HE36Calibration["saveStatus"]>>
-  const {
+  let {
     api,
     capabilities,
     active,
+    showReadings = $bindable(),
   }: {
     api: HE36Calibration
     capabilities: Awaited<ReturnType<HE36Calibration["capabilities"]>>
     active: boolean
+    showReadings: boolean
   } = $props()
+  const analogInfoQuery = analogInfoQueryContext.get()
 
   let selected = $state(0)
   let key = $state<Key | null>(null)
@@ -114,40 +120,51 @@
 </script>
 
 <KeyboardEditor.Pane>
-  <KeyboardEditor.Keyboard>
-    {#snippet keyGenerator(index)}
-      {@const summary = summaries[index]}
-      <KeyButton.Root
-        aria-label={he36KeyLegends.get(index) ?? String(index + 1)}
-        aria-pressed={index === selected}
-        title={summary ? calibrationProgress[summary.progress] : undefined}
-        onclick={() => select(index)}
-      >
-        <span>{he36KeyLegends.get(index) ?? index + 1}</span>
-        {#if status?.guided && summary?.progress}
-          <span
-            class={{
-              "text-emerald-600": summary.progress === 4,
-              "text-amber-600": summary.progress === 1,
-              "text-destructive": summary.progress === 6,
-              "text-sky-600": summary.progress === 2 || summary.progress === 3,
-            }}
-            >{["", "Release", "Press", "Repeat", "Ready", "Timeout", "Invalid"][
-              summary.progress
-            ]}</span
-          >
-        {:else if summary}
-          <span class="text-muted-foreground"
-            >{summary.flags & 4
-              ? "Locked"
-              : summary.flags & 2
-                ? "Ready"
-                : "Learning"}</span
-          >
-        {/if}
-      </KeyButton.Root>
-    {/snippet}
-  </KeyboardEditor.Keyboard>
+  {#if showReadings}
+    <CalibrationKeyboard />
+  {:else}
+    <KeyboardEditor.Keyboard>
+      {#snippet keyGenerator(index)}
+        {@const summary = summaries[index]}
+        <KeyButton.Root
+          aria-label={he36KeyLegends.get(index) ?? String(index + 1)}
+          aria-pressed={index === selected}
+          title={summary ? calibrationProgress[summary.progress] : undefined}
+          onclick={() => select(index)}
+        >
+          <span>{he36KeyLegends.get(index) ?? index + 1}</span>
+          {#if status?.guided && summary?.progress}
+            <span
+              class={{
+                "text-emerald-600": summary.progress === 4,
+                "text-amber-600": summary.progress === 1,
+                "text-destructive": summary.progress === 6,
+                "text-sky-600":
+                  summary.progress === 2 || summary.progress === 3,
+              }}
+              >{[
+                "",
+                "Release",
+                "Press",
+                "Repeat",
+                "Ready",
+                "Timeout",
+                "Invalid",
+              ][summary.progress]}</span
+            >
+          {:else if summary}
+            <span class="text-muted-foreground"
+              >{summary.flags & 4
+                ? "Locked"
+                : summary.flags & 2
+                  ? "Ready"
+                  : "Learning"}</span
+            >
+          {/if}
+        </KeyButton.Root>
+      {/snippet}
+    </KeyboardEditor.Keyboard>
+  {/if}
   <KeyboardEditor.Menubar
     ><KeyboardEditor.LayoutDialog /></KeyboardEditor.Menubar
   >
@@ -158,6 +175,26 @@
   <KeyboardEditor.Container>
     <FixedScrollArea class="flex flex-col gap-5 p-4">
       <ScanStats {active} />
+      <Switch
+        id="he36-show-key-readings"
+        title="Show all 36 key readings"
+        description="Show filtered ADC and distance on each key."
+        bind:checked={showReadings}
+        onCheckedChange={(enabled) => {
+          if (enabled) analogInfoQuery.readsEnabled = true
+        }}
+      />
+      {#if showReadings && analogInfoQuery.analogInfo.error}
+        <Button
+          class="w-fit"
+          size="sm"
+          variant="outline"
+          onclick={() => analogInfoQuery.analogInfo.refetch()}
+        >
+          Retry key readings
+        </Button>
+      {/if}
+      <InputSuppression {active} />
       <Switch
         id="he36-adaptive-automatic"
         title="Automatic calibration"
@@ -175,7 +212,7 @@
             disabled={busy || pending || complete === 0}
             onclick={() => act(() => api.apply())}
           >
-            Apply calibration and restore input
+            Apply calibration
           </Button>
           <Button
             size="sm"
@@ -183,7 +220,7 @@
             disabled={busy}
             onclick={() => act(() => api.cancel())}
           >
-            Cancel and restore input
+            Cancel calibration
           </Button>
         {:else}
           <Button
@@ -221,9 +258,7 @@
           Host input is paused. {complete} ready.
         </p>
       {:else if status?.timedOut}
-        <p class="text-sm" role="status">
-          Calibration timed out. Normal input has been restored.
-        </p>
+        <p class="text-sm" role="status">Guided calibration timed out.</p>
       {/if}
       {#if status?.revalidation}
         <p class="text-sm text-amber-600">

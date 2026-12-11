@@ -19,6 +19,7 @@ import {
   type ResetProfileParams,
 } from "$lib/keyboard"
 import { Context, resource, type ResourceReturn } from "runed"
+import { toast } from "svelte-sonner"
 import { globalStateContext } from "../context.svelte"
 import { actuationQueryContext } from "./actuation-query.svelte"
 import { advancedKeysQueryContext } from "./advanced-keys-query.svelte"
@@ -33,10 +34,12 @@ const PROFILE_REFETCH_INTERVAL = 1000
 export class ProfileQuery {
   profile: ResourceReturn<number>
   names: ResourceReturn<string[]>
+  switching = $state(false)
 
   #keyboard = keyboardContext.get()
   #globalState = globalStateContext.get()
   #lastActiveProfile: number | undefined
+  #activationEpoch = 0
   #profile = $derived(this.#globalState.profile)
 
   #calibrationQuery = calibrationQueryContext.get()
@@ -51,9 +54,12 @@ export class ProfileQuery {
     this.profile = resource(
       () => {},
       async (_, __, { signal }) => {
+        const epoch = this.#activationEpoch
         try {
+          if (this.switching) return this.#globalState.profile
           const active = await this.#keyboard.getProfile()
           signal.throwIfAborted()
+          if (epoch !== this.#activationEpoch) return this.#globalState.profile
           if (
             active !== this.#lastActiveProfile &&
             active >= 0 &&
@@ -108,12 +114,36 @@ export class ProfileQuery {
     )
   }
 
-  async activate(profile: number) {
-    if (!this.#keyboard.he36ActivateProfile)
-      throw new Error("Profile activation is unavailable.")
-    const active = await this.#keyboard.he36ActivateProfile(profile)
-    this.#lastActiveProfile = active
-    this.profile.mutate(active)
+  async select(profile: number) {
+    const keyboard = this.#keyboard
+    if (
+      this.switching ||
+      !Number.isInteger(profile) ||
+      profile < 0 ||
+      profile >= keyboard.metadata.numProfiles
+    )
+      return
+
+    if (
+      !keyboard.he36ActivateProfile ||
+      !(keyboard.metadata.he36Foundation || keyboard.metadata.he36ProfileNames)
+    ) {
+      this.#globalState.setProfile(profile)
+      return
+    }
+
+    this.switching = true
+    this.#activationEpoch++
+    try {
+      const active = await keyboard.he36ActivateProfile(profile)
+      this.#lastActiveProfile = active
+      this.#globalState.setProfile(active)
+      this.profile.mutate(active)
+    } catch (error) {
+      toast.error(String(error))
+    } finally {
+      this.switching = false
+    }
   }
 
   #refetchProfile() {

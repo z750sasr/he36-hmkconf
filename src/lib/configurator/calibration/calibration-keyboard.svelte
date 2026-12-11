@@ -29,16 +29,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 <KeyboardEditorKeyboard>
   {#snippet keyGenerator(key)}
-    {#if !analogInfo}
+    {@const sample = analogInfo?.[key]}
+    {#if !sample}
       <KeyButton.Skeleton />
     {:else}
-      <KeyButton.Root>
-        <span
-          >{he36LedConfig
-            ? adcMax - analogInfo[key].adcValue
-            : analogInfo[key].adcValue}</span
+      <KeyButton.Root class="tabular-nums" tabindex={-1}>
+        <span>{he36LedConfig ? adcMax - sample.adcValue : sample.adcValue}</span
         >
-        <span>{displayDistance(analogInfo[key].distance)}</span>
+        <span>{displayDistance(sample.distance)}</span>
       </KeyButton.Root>
     {/if}
   {/snippet}

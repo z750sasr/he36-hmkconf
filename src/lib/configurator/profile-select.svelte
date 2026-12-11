@@ -30,7 +30,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 </script>
 
 <Select.Root
-  bind:value={() => String(profile), (v) => globalState.setProfile(Number(v))}
+  bind:value={
+    () => String(profile),
+    (value) => {
+      if (value !== "") void profiles.select(Number(value))
+    }
+  }
+  disabled={profiles.switching}
   type="single"
 >
   <Select.Trigger class="w-48" size="sm">

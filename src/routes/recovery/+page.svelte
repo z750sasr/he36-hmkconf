@@ -1,7 +1,10 @@
 <script lang="ts">
   import { resolve } from "$app/paths"
   import { Button } from "$lib/components/ui/button"
+  import type { Keyboard } from "$lib/keyboard"
   import { Commander } from "$lib/keyboard/commander"
+  import { selectHMKDevice } from "$lib/keyboard/device"
+  import { connect as connectKeyboard } from "$lib/keyboard/hmk-keyboard.svelte"
   import { HMK_Command } from "$lib/libhmk/commands"
 
   const appStart = 0x08000100
@@ -16,6 +19,7 @@
   let finished = $state(false)
   let canRestart = $state(false)
   let restarted = $state(false)
+  let enteringRecovery = $state(false)
   let error = $state("")
 
   function word(value: number) {
@@ -74,6 +78,31 @@
     }
   }
 
+  async function enterBootloader() {
+    if (busy || ready) return
+    busy = true
+    error = ""
+    enteringRecovery = false
+    let keyboard: Keyboard | undefined
+    try {
+      const selected = await selectHMKDevice({
+        vendorId: 0x1209,
+        productId: 0x0001,
+      })
+      if (!selected) return
+      keyboard = await connectKeyboard(selected)
+      if (!keyboard.metadata.he36Foundation || !keyboard.enterRecovery)
+        throw new Error("Select an HE36 running Foundation firmware.")
+      await keyboard.enterRecovery()
+      enteringRecovery = true
+    } catch (reason) {
+      error = String(reason)
+    } finally {
+      await keyboard?.disconnect().catch(console.error)
+      busy = false
+    }
+  }
+
   async function connect() {
     error = ""
     ready = false
@@ -111,6 +140,7 @@
           "The selected USB device is not the HE36 Foundation recovery device.",
         )
       ready = true
+      enteringRecovery = false
       canRestart = !!(info.getUint8(10) & 1)
       if (canRestart) finished = info.getUint8(11) === 1
     } catch (reason) {
@@ -222,10 +252,22 @@
 <main class="mx-auto grid max-w-xl gap-5 p-6 pt-16">
   <h1 class="text-3xl font-semibold">HE36 USB recovery</h1>
   <p class="text-muted-foreground">
-    Connect the HE36 Recovery device, then choose the Foundation application
-    BIN. Installation replaces the application firmware.
+    Enter the bootloader from normal mode or connect a keyboard already in
+    recovery. Then choose the Foundation application BIN.
   </p>
   <div class="grid gap-4 rounded-lg border p-5">
+    <Button
+      variant="outline"
+      onclick={enterBootloader}
+      disabled={busy || ready}
+    >
+      Enter bootloader from normal mode
+    </Button>
+    {#if enteringRecovery}
+      <p role="status" class="text-sm">
+        When HE36 Recovery appears, connect it below to continue.
+      </p>
+    {/if}
     <Button variant="outline" onclick={connect} disabled={busy}
       >Connect recovery device</Button
     >

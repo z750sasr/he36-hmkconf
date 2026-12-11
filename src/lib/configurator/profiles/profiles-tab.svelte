@@ -27,7 +27,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   import { toast } from "svelte-sonner"
   import type { HTMLAttributes } from "svelte/elements"
   import z from "zod"
-  import { globalStateContext } from "../context.svelte"
   import { KeyboardConfig } from "../lib/keyboard-config.svelte"
   import { profileQueryContext } from "../queries/profile-query.svelte"
 
@@ -41,7 +40,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   const profileQuery = profileQueryContext.get()
   const { current: currentProfile } = $derived(profileQuery.profile)
   const keyboardConfig = new KeyboardConfig()
-  const globalState = globalStateContext.get()
   let renameOpen = $state(false)
   let renameIndex = $state(0)
   let draftName = $state("")
@@ -67,15 +65,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       toast.error(String(error))
     } finally {
       renaming = false
-    }
-  }
-
-  async function activate(profile: number) {
-    try {
-      await profileQuery.activate(profile)
-      globalState.setProfile(profile)
-    } catch (error) {
-      toast.error(String(error))
     }
   }
 
@@ -173,7 +162,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
                       >Rename</DropdownMenu.Item
                     >
                     {#if profile !== currentProfile}
-                      <DropdownMenu.Item onSelect={() => activate(profile)}
+                      <DropdownMenu.Item
+                        disabled={profileQuery.switching}
+                        onSelect={() => void profileQuery.select(profile)}
                         >Set active</DropdownMenu.Item
                       >
                     {/if}
