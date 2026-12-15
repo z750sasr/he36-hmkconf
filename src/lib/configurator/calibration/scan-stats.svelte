@@ -34,17 +34,30 @@
 </script>
 
 {#if he36ScanStats}
-  <p class="text-sm">
-    Full 36-key scan rate: {scanStats?.hz ? `${scanStats.hz} Hz` : "—"}
+  <dl
+    class="flex flex-wrap gap-x-5 gap-y-2 rounded-lg border bg-card px-3 py-2 text-sm"
+  >
+    <div>
+      <dt class="text-muted-foreground">Full 36-key scan rate</dt>
+      <dd class="font-mono font-semibold tabular-nums">
+        {scanStats?.hz ? scanStats.hz.toLocaleString() + " Hz" : "—"}
+      </dd>
+    </div>
     {#if scanStats}
-      <span class="text-muted-foreground">
-        · ADC stalls since boot: {scanStats.errors}</span
-      >
+      <div>
+        <dt class="text-muted-foreground">ADC stalls since boot</dt>
+        <dd class="font-mono font-semibold tabular-nums">
+          {scanStats.errors.toLocaleString()}
+        </dd>
+      </div>
+      {#if he36ProfileNames}
+        <div>
+          <dt class="text-muted-foreground">Active key configuration</dt>
+          <dd class="font-semibold">
+            {scanStats.slowProfile ? "Slow flash" : "RAM"}
+          </dd>
+        </div>
+      {/if}
     {/if}
-  </p>
-  {#if he36ProfileNames && scanStats}
-    <p class="text-sm text-muted-foreground">
-      Active key configuration · {scanStats.slowProfile ? "Slow flash" : "RAM"}
-    </p>
-  {/if}
+  </dl>
 {/if}

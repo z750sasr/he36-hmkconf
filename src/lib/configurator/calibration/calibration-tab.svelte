@@ -14,21 +14,16 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 
 <script lang="ts">
+  import ActivityIcon from "@lucide/svelte/icons/activity"
   import * as KeyboardEditor from "$lib/components/keyboard-editor"
   import { keyboardContext } from "$lib/keyboard"
   import type { HE36Calibration } from "$lib/libhmk/commands/he36-calibration"
-  import type { WithoutChildren } from "$lib/utils"
-  import type { ComponentProps } from "svelte"
   import { globalStateContext } from "../context.svelte"
   import { analogInfoQueryContext } from "../queries/analog-info-query.svelte"
   import AdaptiveCalibration from "./adaptive-calibration.svelte"
   import CalibrationKeyboard from "./calibration-keyboard.svelte"
   import CalibrationMenu from "./calibration-menu.svelte"
   import CalibrationMenubar from "./calibration-menubar.svelte"
-
-  const {
-    ...props
-  }: WithoutChildren<ComponentProps<typeof KeyboardEditor.Root>> = $props()
 
   const { tab } = $derived(globalStateContext.get())
   const keyboard = keyboardContext.get()
@@ -74,16 +69,30 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   })
 </script>
 
-<KeyboardEditor.Root {...props}>
-  {#if calibration && capabilities}
-    <AdaptiveCalibration
-      api={calibration}
-      {capabilities}
-      bind:showReadings
-      active={tab === "calibration"}
-    />
-  {:else}
+{#if calibration && capabilities}
+  <AdaptiveCalibration
+    api={calibration}
+    {capabilities}
+    bind:showReadings
+    active={tab === "calibration"}
+  />
+{:else}
+  <KeyboardEditor.Root class="device-workspace">
     <KeyboardEditor.Pane>
+      <header class="workspace-banner mx-4 mt-3 sm:mx-6">
+        <div class="flex items-start gap-4">
+          <span class="workspace-icon"
+            ><ActivityIcon class="size-5" aria-hidden="true" /></span
+          >
+          <div class="space-y-1">
+            <h2 class="text-2xl font-semibold tracking-tight">Calibration</h2>
+            <p class="text-sm leading-relaxed text-muted-foreground">
+              Inspect live sensor readings and adjust the keyboard's calibration
+              thresholds.
+            </p>
+          </div>
+        </div>
+      </header>
       <CalibrationKeyboard />
       <CalibrationMenubar />
     </KeyboardEditor.Pane>
@@ -93,5 +102,5 @@ this program. If not, see <https://www.gnu.org/licenses/>.
         <CalibrationMenu />
       </KeyboardEditor.Container>
     </KeyboardEditor.Pane>
-  {/if}
-</KeyboardEditor.Root>
+  </KeyboardEditor.Root>
+{/if}

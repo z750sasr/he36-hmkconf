@@ -79,10 +79,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
     </Tabs.Content>
   {/await}
   {#await calibrationTab then { default: CalibrationTab }}
-    <Tabs.Content value="calibration">
-      {#snippet child({ props })}
-        <CalibrationTab {...props} />
-      {/snippet}
+    <Tabs.Content value="calibration" class="flex-1">
+      <CalibrationTab />
     </Tabs.Content>
   {/await}
   {#await settingsTab then { default: SettingsTab }}

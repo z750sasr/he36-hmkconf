@@ -135,3 +135,37 @@
   --font-sans: "Geist Variable", sans-serif;
   --font-mono: "Geist Mono Variable", monospace;
 }
+
+@layer components {
+  .device-workspace {
+    --workspace-accent: oklch(0.46 0.16 250);
+  }
+
+  .dark .device-workspace {
+    --workspace-accent: oklch(0.8 0.11 245);
+  }
+
+  .workspace-banner {
+    @apply flex flex-wrap items-center justify-between gap-5 rounded-2xl border px-4 py-5 sm:px-6 sm:py-6;
+    background: linear-gradient(
+      115deg,
+      color-mix(in oklab, var(--workspace-accent) 10%, var(--card)),
+      var(--card) 78%
+    );
+  }
+
+  .workspace-icon {
+    @apply grid size-10 shrink-0 place-items-center rounded-xl border;
+    color: var(--workspace-accent);
+    background: color-mix(in oklab, var(--workspace-accent) 9%, var(--card));
+    border-color: color-mix(
+      in oklab,
+      var(--workspace-accent) 20%,
+      var(--border)
+    );
+  }
+
+  .workspace-panel {
+    @apply min-w-0 rounded-xl border bg-card text-card-foreground;
+  }
+}

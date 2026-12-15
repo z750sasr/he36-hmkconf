@@ -111,8 +111,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
   }
 </script>
 
-<div class="grid size-full grid-cols-[minmax(0,1fr)_24rem]">
-  <FixedScrollArea class="flex flex-col gap-4 p-4">
+<div class="grid size-full grid-cols-[minmax(0,1fr)_minmax(15rem,33%)]">
+  <FixedScrollArea class="flex flex-col gap-4 p-4 sm:p-5">
+    <h3 class="font-semibold">Calibration controls</h3>
     <InputSuppression active={globalState.tab === "calibration"} />
     {#if he36LedConfig}
       <Switch
@@ -289,7 +290,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
       {/if}
     </div>
   </FixedScrollArea>
-  <FixedScrollArea class="flex flex-col gap-4 p-4">
+  <FixedScrollArea class="flex flex-col gap-4 p-4 sm:p-5">
+    <h3 class="font-semibold">Input history</h3>
     <KeyTester.Root>
       <div class="flex flex-col gap-2">
         <div class="text-sm font-medium">Pressed Keys</div>

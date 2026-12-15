@@ -1,10 +1,15 @@
 <script lang="ts">
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down"
+  import KeyboardIcon from "@lucide/svelte/icons/keyboard"
+  import LightbulbIcon from "@lucide/svelte/icons/lightbulb"
+  import PaletteIcon from "@lucide/svelte/icons/palette"
+  import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw"
+  import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal"
   import AreaSelect from "$lib/components/area-select.svelte"
   import FixedScrollArea from "$lib/components/fixed-scroll-area.svelte"
   import { KeyboardEditorKeyboard } from "$lib/components/keyboard-editor"
   import * as KeycodeButton from "$lib/components/keycode-button"
   import LayerSelect from "$lib/components/layer-select.svelte"
-  import { Badge } from "$lib/components/ui/badge"
   import { Button } from "$lib/components/ui/button"
   import { keyboardContext } from "$lib/keyboard"
   import { getKeycodeMetadata } from "$lib/keycodes"
@@ -175,7 +180,7 @@
     })
     const luminance =
       0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
-    return luminance > 0.179 ? "#101010" : "#fff"
+    return luminance > 0.179 ? "#000" : "#fff"
   }
 
   function keyColor(key: number) {
@@ -188,88 +193,58 @@
 </script>
 
 <FixedScrollArea class="h-full">
-  <div class="mx-auto flex max-w-5xl flex-col gap-6 p-6">
-    <section class="flex flex-col gap-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <h2 class="font-semibold">Lighting</h2>
-          <Badge variant="secondary">{profiles.nameFor(profile)}</Badge>
+  <div
+    class="device-workspace mx-auto grid max-w-6xl gap-5 px-4 pt-3 pb-8 sm:px-6"
+  >
+    <header class="workspace-banner">
+      <div class="flex items-start gap-4">
+        <span class="workspace-icon"
+          ><LightbulbIcon class="size-5" aria-hidden="true" /></span
+        >
+        <div class="min-w-0 space-y-1">
+          <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Lighting
+          </h2>
+          <p class="text-sm leading-relaxed text-muted-foreground">
+            {#if he36PersistentSettings}
+              Use <strong>Save to keyboard</strong> to keep lighting changes after
+              power-off.
+            {:else}
+              Lighting colors reset when the keyboard loses power.
+            {/if}
+          </p>
         </div>
+      </div>
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <span
+          class="max-w-full rounded-md border bg-card px-3 py-2 text-sm wrap-anywhere"
+        >
+          <strong>{profiles.nameFor(profile)}</strong>
+        </span>
         {#if he36LayerRgb}
           <LayerSelect bind:layer={query.layer} numLayers={3} />
         {/if}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={applying}
+          onclick={() => {
+            query.palette.refetch()
+            if (he36RgbEffects) query.effects.refetch()
+          }}
+        >
+          <RefreshCwIcon aria-hidden="true" /> Refresh
+        </Button>
       </div>
-      <p class="text-sm text-muted-foreground">
-        {#if he36PersistentSettings}
-          Select Save to keyboard to keep your lighting changes after power-off.
-        {:else}
-          Colors reset when the keyboard loses power.
-        {/if}
-      </p>
-    </section>
+    </header>
 
     {#if error}
-      <p class="text-sm text-destructive" role="alert">{error}</p>
-    {/if}
-
-    {#if keyboard.metadata.he36LightingPolicy && keyboard.he36LightingPolicy && tab === "lighting"}
-      <LightingPolicy />
-    {/if}
-
-    {#if he36RgbBrightnessExperiment}
-      <section class="flex flex-col gap-2 rounded-lg border p-4">
-        <h3 class="text-sm font-medium">Experimental brightness limits</h3>
-        <p class="text-sm text-muted-foreground">
-          {#if he36RgbBrightnessPersistent}
-            Use Save to keyboard to keep these limits after power-off.
-          {:else}
-            These limits reset to 32 when the keyboard restarts.
-          {/if}
-          The 256 setting uses the maximum 8-bit output of 255. Dense scenes are limited
-          to the original duty budget.
-        </p>
-        {#if brightnessCaps}
-          <div class="flex flex-wrap gap-4">
-            {#each lightingZones as zone (zone)}
-              <label class="grid gap-1 text-sm">
-                {zone === "keys" ? "Keyboard maximum" : "Lightbar maximum"}
-                <select
-                  class="rounded-md border border-input bg-background p-2"
-                  value={brightnessCaps[zone]}
-                  disabled={brightnessBusy}
-                  onchange={(event) => {
-                    const cap = Number(event.currentTarget.value) as HE36LedCap
-                    event.currentTarget.value = String(
-                      brightnessCaps?.[zone] ?? 32,
-                    )
-                    void setBrightnessCap(zone, cap)
-                  }}
-                >
-                  {#each he36LedCaps as cap (cap)}
-                    <option value={cap}>{cap}</option>
-                  {/each}
-                </select>
-              </label>
-            {/each}
-          </div>
-        {:else if brightnessBusy}
-          <p class="text-sm text-muted-foreground">
-            Reading brightness limits...
-          </p>
-        {:else}
-          <Button
-            class="w-fit"
-            variant="outline"
-            size="sm"
-            onclick={loadBrightnessCaps}
-          >
-            Read brightness limits
-          </Button>
-        {/if}
-        {#if brightnessError}
-          <p class="text-sm text-destructive" role="alert">{brightnessError}</p>
-        {/if}
-      </section>
+      <p
+        class="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm wrap-anywhere text-destructive"
+        role="alert"
+      >
+        {error}
+      </p>
     {/if}
 
     {#if he36RgbEffects && query.layer === 0}
@@ -287,7 +262,10 @@
           </Button>
         </div>
       {:else if loadingEffects || effects?.profile !== profile}
-        <p class="text-sm text-muted-foreground">
+        <p
+          class="workspace-panel p-4 text-sm text-muted-foreground"
+          role="status"
+        >
           Reading the profile’s RGB effects…
         </p>
       {:else}
@@ -358,20 +336,32 @@
           </Button>
         </div>
       {:else if loading || !palette || palette.profile !== profile || palette.layer !== query.layer}
-        <p class="text-sm text-muted-foreground">
+        <p
+          class="workspace-panel p-4 text-sm text-muted-foreground"
+          role="status"
+        >
           Reading the active profile’s LED colors…
         </p>
       {:else}
         {#if showKeys}
-          <section
-            class="flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground"
-          >
+          <section class="workspace-panel grid gap-3 p-4 sm:p-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-medium">
-                {he36RgbEffects && query.layer === 0
-                  ? "Saved per-key colors"
-                  : "Per-key colors"}
-              </h3>
+              <div class="flex items-center gap-3">
+                <span class="workspace-icon"
+                  ><KeyboardIcon class="size-5" aria-hidden="true" /></span
+                >
+                <h3 class="font-semibold">
+                  {he36RgbEffects && query.layer === 0 && !keysCustomActive
+                    ? "Saved per-key colors"
+                    : "Per-key colors"}
+                </h3>
+              </div>
+              <span
+                class="font-mono text-xs text-muted-foreground"
+                aria-live="polite"
+              >
+                {selectedKeys.size} of {numKeys} selected
+              </span>
             </div>
             {#if he36LayerRgb && query.layer > 0}
               <p class="text-sm text-muted-foreground">
@@ -379,9 +369,11 @@
                 {he36RgbEffects ? "Keys and lightbar segments" : "Keys"} without an
                 override use their Layer 0 custom colors.
               </p>
-            {:else if he36RgbEffects && effects?.keys.mode !== 0}
+            {:else}
               <p class="text-sm text-muted-foreground">
-                The keyboard uses this palette when its preset is Custom colors.
+                {keysCustomActive
+                  ? "Select keys to paint. Click individual keys or drag across the layout."
+                  : "These colors appear when you switch the keyboard preset to Custom colors."}
               </p>
             {/if}
             <div class="flex flex-wrap items-center gap-2">
@@ -395,7 +387,9 @@
                 disabled={selectedKeys.size === 0 || applying || !paletteReady}
                 onclick={() => applyColor("keys")}
               >
-                Apply to {selectedKeys.size || "selected"} keys
+                {selectedKeys.size === 1
+                  ? "Apply to 1 key"
+                  : `Apply to ${selectedKeys.size || "selected"} keys`}
               </Button>
               <Button
                 variant="ghost"
@@ -414,11 +408,14 @@
 
             <AreaSelect
               selections={selectedKeys}
-              class={applying ? "pointer-events-none" : undefined}
+              class={[
+                "rounded-xl border bg-muted/40 p-2 sm:p-3",
+                applying && "pointer-events-none",
+              ]}
             >
               {#if he36Reference}
                 <KeyboardEditorKeyboard
-                  class="h-[min(25rem,50svh)] flex-none p-2"
+                  class="h-[clamp(12rem,34vw,23rem)] flex-none p-1"
                 >
                   {#snippet keyGenerator(key)}
                     {@const color = keyColor(key)}
@@ -513,21 +510,27 @@
         {/if}
 
         {#if showBar}
-          <section
-            class="flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground"
-          >
+          <section class="workspace-panel grid gap-3 p-4 sm:p-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-medium">
-                {he36RgbEffects && query.layer === 0
-                  ? "Saved lightbar colors"
-                  : "Lightbar"}
-              </h3>
-              <span class="text-xs text-muted-foreground"
-                >{HE36_LED_BAR_COUNT} LEDs</span
+              <div class="flex items-center gap-3">
+                <span class="workspace-icon"
+                  ><PaletteIcon class="size-5" aria-hidden="true" /></span
+                >
+                <h3 class="font-semibold">
+                  {he36RgbEffects && query.layer === 0 && !barCustomActive
+                    ? "Saved lightbar colors"
+                    : "Lightbar colors"}
+                </h3>
+              </div>
+              <span
+                class="font-mono text-xs text-muted-foreground"
+                aria-live="polite"
               >
+                {selectedBar.size} of {HE36_LED_BAR_COUNT} selected
+              </span>
             </div>
             <p class="text-sm text-muted-foreground">
-              {he36RgbEffects && query.layer === 0 && effects?.bar.mode !== 0
+              {he36RgbEffects && query.layer === 0 && !barCustomActive
                 ? "The lightbar uses this palette when its preset is Custom colors."
                 : "Select one or more segments to apply the same color."}
             </p>
@@ -542,7 +545,9 @@
                 disabled={selectedBar.size === 0 || applying || !paletteReady}
                 onclick={() => applyColor("bar")}
               >
-                Apply to {selectedBar.size || "selected"} LEDs
+                {selectedBar.size === 1
+                  ? "Apply to 1 LED"
+                  : `Apply to ${selectedBar.size || "selected"} LEDs`}
               </Button>
               <Button
                 variant="ghost"
@@ -581,7 +586,7 @@
                       style="background-color: {barColor(
                         index,
                       )}; color: {foreground(barColor(index))}"
-                      class="flex min-h-9 items-center justify-center rounded-sm border border-white/15 text-xs font-medium shadow-inner outline-none first:rounded-l-full last:rounded-r-full focus-visible:ring-2 focus-visible:ring-white data-[state=on]:ring-2 data-[state=on]:ring-white data-[state=on]:ring-inset"
+                      class="flex min-h-11 items-center justify-center rounded-sm border border-white/15 text-xs font-medium shadow-inner outline-none first:rounded-l-full last:rounded-r-full focus-visible:ring-2 focus-visible:ring-white data-[state=on]:ring-2 data-[state=on]:ring-white data-[state=on]:ring-inset"
                       {...props}
                     >
                       {index + 1}
@@ -592,20 +597,108 @@
             </AreaSelect>
           </section>
         {/if}
-
-        <div class="flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onclick={() => {
-              query.palette.refetch()
-              if (he36RgbEffects) query.effects.refetch()
-            }}
-          >
-            Refresh from keyboard
-          </Button>
-        </div>
       {/if}
+    {/if}
+
+    {#if (keyboard.metadata.he36LightingPolicy && keyboard.he36LightingPolicy) || he36RgbBrightnessExperiment}
+      <details class="workspace-panel group">
+        <summary
+          class="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 focus-visible:ring-2 focus-visible:ring-ring sm:px-5 [&::-webkit-details-marker]:hidden"
+        >
+          <SlidersHorizontalIcon
+            class="size-5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span class="grow">
+            <span class="block text-sm font-semibold">Lighting settings</span>
+            <span class="block text-sm text-muted-foreground">
+              {keyboard.metadata.he36LightingPolicy &&
+              keyboard.he36LightingPolicy
+                ? "Caps Lock and inactivity"
+                : ""}
+              {keyboard.metadata.he36LightingPolicy &&
+              keyboard.he36LightingPolicy &&
+              he36RgbBrightnessExperiment
+                ? " · "
+                : ""}
+              {he36RgbBrightnessExperiment ? "Brightness limits" : ""}
+            </span>
+          </span>
+          <ChevronDownIcon
+            class="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <div
+          class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] items-start gap-3 border-t p-4 sm:p-5"
+        >
+          {#if keyboard.metadata.he36LightingPolicy && keyboard.he36LightingPolicy && tab === "lighting"}
+            <LightingPolicy />
+          {/if}
+
+          {#if he36RgbBrightnessExperiment}
+            <section class="workspace-panel grid content-start gap-3 p-4">
+              <h3 class="text-base font-semibold">Brightness limits</h3>
+              <p class="text-sm text-muted-foreground">
+                {#if he36RgbBrightnessPersistent}
+                  Use Save to keyboard to keep these limits after power-off.
+                {:else}
+                  These limits reset to 32 when the keyboard restarts.
+                {/if}
+                The 256 setting uses the maximum 8-bit output of 255. Dense scenes
+                are limited to the original duty budget.
+              </p>
+              {#if brightnessCaps}
+                <div class="grid gap-3 sm:grid-cols-2">
+                  {#each lightingZones as zone (zone)}
+                    <label class="grid gap-1 text-sm">
+                      {zone === "keys"
+                        ? "Keyboard maximum"
+                        : "Lightbar maximum"}
+                      <select
+                        class="min-h-10 rounded-md border border-input bg-background px-3"
+                        value={brightnessCaps[zone]}
+                        disabled={brightnessBusy}
+                        onchange={(event) => {
+                          const cap = Number(
+                            event.currentTarget.value,
+                          ) as HE36LedCap
+                          event.currentTarget.value = String(
+                            brightnessCaps?.[zone] ?? 32,
+                          )
+                          void setBrightnessCap(zone, cap)
+                        }}
+                      >
+                        {#each he36LedCaps as cap (cap)}
+                          <option value={cap}>{cap}</option>
+                        {/each}
+                      </select>
+                    </label>
+                  {/each}
+                </div>
+              {:else if brightnessBusy}
+                <p class="text-sm text-muted-foreground" role="status">
+                  Reading brightness limits…
+                </p>
+              {:else}
+                <Button
+                  class="w-fit"
+                  variant="outline"
+                  size="sm"
+                  onclick={loadBrightnessCaps}
+                >
+                  Read brightness limits
+                </Button>
+              {/if}
+              {#if brightnessError}
+                <p class="text-sm text-destructive" role="alert">
+                  {brightnessError}
+                </p>
+              {/if}
+            </section>
+          {/if}
+        </div>
+      </details>
     {/if}
   </div>
 </FixedScrollArea>

@@ -1,5 +1,13 @@
 <script lang="ts">
+  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left"
+  import CheckIcon from "@lucide/svelte/icons/check"
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right"
+  import CircuitBoardIcon from "@lucide/svelte/icons/circuit-board"
+  import FileUpIcon from "@lucide/svelte/icons/file-up"
+  import ShieldCheckIcon from "@lucide/svelte/icons/shield-check"
+  import UsbIcon from "@lucide/svelte/icons/usb"
   import { asset, resolve } from "$app/paths"
+  import ThemeSwitcher from "$lib/components/theme-switcher.svelte"
   import { Button } from "$lib/components/ui/button"
   import type { Keyboard } from "$lib/keyboard"
   import { Commander } from "$lib/keyboard/commander"
@@ -16,7 +24,10 @@
   let image = $state<Uint8Array>()
   let fileName = $state("")
   let selectedFirmware = $state<BundledFirmware["path"]>()
-  let busy = $state(false)
+  let operation = $state<
+    "image" | "bootloader" | "connect" | "install" | "restart"
+  >()
+  const busy = $derived(operation !== undefined)
   let ready = $state(false)
   let progress = $state(0)
   let finished = $state(false)
@@ -63,7 +74,7 @@
     progress = 0
     error = ""
     if (!read) return
-    busy = true
+    operation = "image"
     try {
       const bytes = new Uint8Array(await read())
       validateImageSize(bytes.length)
@@ -91,7 +102,7 @@
     } catch (reason) {
       error = String(reason)
     } finally {
-      busy = false
+      operation = undefined
     }
   }
 
@@ -131,7 +142,7 @@
 
   async function enterBootloader() {
     if (busy || ready) return
-    busy = true
+    operation = "bootloader"
     error = ""
     enteringRecovery = false
     let keyboard: Keyboard | undefined
@@ -150,16 +161,17 @@
       error = String(reason)
     } finally {
       await keyboard?.disconnect().catch(console.error)
-      busy = false
+      operation = undefined
     }
   }
 
   async function connect() {
+    if (busy) return
     error = ""
     ready = false
     canRestart = false
     restarted = false
-    busy = true
+    operation = "connect"
     let commander: Commander | undefined
     let attempted: HIDDevice | undefined
     try {
@@ -203,14 +215,14 @@
       await commander?.clear()
       if (!ready && attempted?.opened)
         await attempted.close().catch(console.error)
-      busy = false
+      operation = undefined
     }
   }
 
   async function install() {
     const bytes = image
     if (!ready || !device?.opened || !bytes || busy) return
-    busy = true
+    operation = "install"
     finished = false
     progress = 0
     error = ""
@@ -256,13 +268,13 @@
       ready = false
     } finally {
       await commander.clear()
-      busy = false
+      operation = undefined
     }
   }
 
   async function restart() {
     if (!canRestart || !finished || !ready || !device?.opened || busy) return
-    busy = true
+    operation = "restart"
     error = ""
     const commander = new Commander(device)
     try {
@@ -277,7 +289,7 @@
       error = String(reason)
     } finally {
       await commander.clear()
-      busy = false
+      operation = undefined
     }
   }
 
@@ -300,90 +312,270 @@
 
 <svelte:window onbeforeunload={preventReload} />
 
-<main class="mx-auto grid max-w-xl gap-5 p-6 pt-16">
-  <h1 class="text-3xl font-semibold">HE36 USB recovery</h1>
-  <p class="text-muted-foreground">
-    Enter the bootloader from normal mode or connect a keyboard already in
-    recovery. Then choose an available build or your own Foundation application
-    BIN.
-  </p>
-  <div class="grid gap-4 rounded-lg border p-5">
-    <Button
-      variant="outline"
-      onclick={enterBootloader}
-      disabled={busy || ready}
-    >
-      Enter bootloader from normal mode
-    </Button>
-    {#if enteringRecovery}
-      <p role="status" class="text-sm">
-        When HE36 Recovery appears, connect it below to continue.
-      </p>
+<svelte:head>
+  <title>HE36 USB recovery · hmkconf</title>
+</svelte:head>
+
+<main
+  class="device-workspace mx-auto grid w-full max-w-6xl gap-5 px-4 pt-5 pb-10 sm:px-7 sm:pt-8"
+>
+  <div class="flex min-h-9 items-center justify-between gap-3">
+    {#if !busy}
+      <a
+        href={resolve("/")}
+        class="inline-flex min-h-9 items-center gap-2 rounded-md px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+      >
+        <ArrowLeftIcon class="size-4" aria-hidden="true" /> Configurator
+      </a>
     {/if}
-    <Button variant="outline" onclick={connect} disabled={busy}
-      >Connect recovery device</Button
-    >
-    {#if ready}<p role="status" class="text-sm">
-        HE36 Recovery connected.
-      </p>{/if}
-    <fieldset class="grid gap-2">
-      <legend class="mb-2 text-sm font-medium">Available firmware</legend>
-      {#each availableFirmware as firmware (firmware.path)}
-        <Button
-          type="button"
-          variant={selectedFirmware === firmware.path ? "secondary" : "outline"}
-          class="h-auto flex-col items-start gap-1 p-3 text-left whitespace-normal"
-          aria-pressed={selectedFirmware === firmware.path}
-          disabled={busy}
-          onclick={() => selectBundledFirmware(firmware)}
-        >
-          <span>{firmware.name}</span>
-          <span class="text-xs font-normal text-muted-foreground"
-            >{firmware.description}</span
-          >
-        </Button>
-      {/each}
-    </fieldset>
-    <label class="grid gap-2 text-sm">
-      Application BIN
-      <input
-        bind:this={fileInput}
-        type="file"
-        accept=".bin"
-        disabled={busy}
-        onchange={(event) => selectFile(event.currentTarget.files?.[0])}
-      />
-    </label>
-    <Button onclick={install} disabled={!ready || !image || busy || finished}>
-      {fileName ? "Install " + fileName : "Install firmware"}
-    </Button>
-    {#if image && (progress > 0 || finished)}
-      <progress
-        class="w-full"
-        value={progress}
-        max={image.length}
-        aria-label="Firmware upload progress"
-      ></progress>
-    {/if}
-    {#if restarted}
-      <p role="status">
-        Keyboard restarting. Reconnect it in the configurator.
-      </p>
-    {:else if finished}
-      <p role="status">
-        Firmware verified. {canRestart
-          ? "Restart the keyboard to start it."
-          : "Unplug and reconnect the keyboard to start it."}
-      </p>
-      {#if canRestart}
-        <Button onclick={restart} disabled={!ready || busy}
-          >Restart keyboard</Button
-        >
-      {/if}
-    {/if}
-    {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
+    <div class="ml-auto"><ThemeSwitcher /></div>
   </div>
-  {#if !busy}<a href={resolve("/")} class="w-fit text-sm underline"
-      >Back to configurator</a
-    >{/if}
+
+  <header class="workspace-banner">
+    <div class="flex items-start gap-4">
+      <span class="workspace-icon"
+        ><CircuitBoardIcon class="size-5" aria-hidden="true" /></span
+      >
+      <div class="min-w-0 space-y-1">
+        <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">
+          HE36 USB recovery
+        </h1>
+        <p class="max-w-lg text-sm leading-relaxed text-muted-foreground">
+          Connect in recovery mode, choose an application build, and install it
+          over USB.
+        </p>
+      </div>
+    </div>
+    <div
+      class="flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-sm font-medium"
+      role="status"
+    >
+      <span
+        class={[
+          "size-2 rounded-full",
+          ready ? "bg-emerald-600 dark:bg-emerald-400" : "bg-muted-foreground",
+        ]}
+        aria-hidden="true"
+      ></span>
+      {ready
+        ? "Recovery connected"
+        : enteringRecovery
+          ? "Waiting for recovery"
+          : restarted
+            ? "Restarting"
+            : "Recovery disconnected"}
+    </div>
+  </header>
+
+  <div
+    class="grid items-start gap-5 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
+  >
+    <div class="grid min-w-0 gap-5">
+      <section
+        class="workspace-panel grid gap-4 p-4 sm:p-5"
+        aria-labelledby="recovery-device-heading"
+      >
+        <div class="flex items-center gap-3">
+          <UsbIcon class="size-5 text-muted-foreground" aria-hidden="true" />
+          <h2 id="recovery-device-heading" class="text-base font-semibold">
+            Connect the keyboard
+          </h2>
+        </div>
+        <p class="text-sm leading-relaxed text-muted-foreground">
+          {#if ready}
+            HE36 Foundation recovery is ready.
+          {:else if enteringRecovery}
+            Select <strong>HE36 Recovery</strong> in the browser’s device picker.
+          {:else}
+            If your keyboard is in normal mode, enter the bootloader first.
+          {/if}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <Button
+            variant={ready ? "outline" : "default"}
+            class="min-h-11 whitespace-normal"
+            onclick={connect}
+            disabled={busy}
+          >
+            {operation === "connect"
+              ? "Connecting…"
+              : ready
+                ? "Reconnect recovery device"
+                : "Connect recovery device"}
+          </Button>
+          <Button
+            variant="outline"
+            class="min-h-11 whitespace-normal"
+            onclick={enterBootloader}
+            disabled={busy || ready}
+          >
+            {operation === "bootloader"
+              ? "Entering bootloader…"
+              : "Enter bootloader from normal mode"}
+          </Button>
+        </div>
+      </section>
+
+      <section
+        class="workspace-panel grid gap-4 p-4 sm:p-5"
+        aria-labelledby="firmware-heading"
+      >
+        <h2 id="firmware-heading" class="text-base font-semibold">
+          Choose firmware
+        </h2>
+        <div class="grid gap-2" role="group" aria-label="Available firmware">
+          {#each availableFirmware as firmware (firmware.path)}
+            {@const selected = selectedFirmware === firmware.path}
+            <button
+              type="button"
+              class="grid min-h-16 w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-65 aria-pressed:border-[var(--workspace-accent)] aria-pressed:bg-muted/60 motion-reduce:transition-none"
+              aria-pressed={selected}
+              disabled={busy}
+              onclick={() => selectBundledFirmware(firmware)}
+            >
+              <CircuitBoardIcon
+                class="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span>
+                <span class="block text-sm font-semibold">{firmware.name}</span>
+                <span
+                  class="mt-0.5 block text-sm leading-snug text-muted-foreground"
+                  >{firmware.description}</span
+                >
+              </span>
+              {#if selected}
+                <CheckIcon
+                  class="size-4 text-[var(--workspace-accent)]"
+                  aria-hidden="true"
+                />
+              {:else}
+                <ChevronRightIcon
+                  class="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              {/if}
+            </button>
+          {/each}
+        </div>
+        <div class="grid gap-2 border-t pt-3">
+          <label
+            for="application-bin"
+            class="flex items-center gap-2 text-sm font-medium"
+          >
+            <FileUpIcon
+              class="size-4 text-muted-foreground"
+              aria-hidden="true"
+            /> Use your own application BIN
+          </label>
+          <input
+            id="application-bin"
+            class="min-h-11 w-full min-w-0 rounded-md border bg-background p-1 text-sm text-muted-foreground file:mr-2 file:cursor-pointer file:rounded-sm file:border-0 file:bg-muted file:px-3 file:py-2 file:font-medium file:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            bind:this={fileInput}
+            type="file"
+            accept=".bin"
+            disabled={busy}
+            onchange={(event) => selectFile(event.currentTarget.files?.[0])}
+          />
+        </div>
+      </section>
+    </div>
+
+    <section
+      class="workspace-panel grid min-w-0 gap-4 p-4 sm:p-5"
+      aria-labelledby="install-heading"
+    >
+      <div class="flex items-center gap-3">
+        <span class="workspace-icon"
+          ><ShieldCheckIcon class="size-5" aria-hidden="true" /></span
+        >
+        <h2 id="install-heading" class="text-base font-semibold">
+          Install firmware
+        </h2>
+      </div>
+      <dl class="divide-y rounded-lg border bg-muted/25 px-3 text-sm">
+        <div class="flex items-baseline justify-between gap-3 py-3">
+          <dt class="text-muted-foreground">Device</dt>
+          <dd class="text-right font-medium">
+            {ready ? "HE36 Recovery" : "Disconnected"}
+          </dd>
+        </div>
+        <div class="flex items-baseline justify-between gap-3 py-3">
+          <dt class="text-muted-foreground">Image</dt>
+          <dd class="min-w-0 text-right font-medium wrap-anywhere">
+            {fileName ||
+              (operation === "image" ? "Checking image…" : "Select firmware")}
+          </dd>
+        </div>
+        {#if image}
+          <div class="flex items-baseline justify-between gap-3 py-3">
+            <dt class="text-muted-foreground">Size</dt>
+            <dd class="font-mono">{(image.length / 1024).toFixed(1)} KiB</dd>
+          </div>
+        {/if}
+      </dl>
+      {#if restarted}
+        <p class="text-sm" role="status">
+          Keyboard restarting. Reconnect it in the configurator.
+        </p>
+      {:else if finished}
+        <p class="text-sm" role="status">
+          Firmware verified. {canRestart
+            ? "Restart the keyboard to start it."
+            : "Unplug and reconnect the keyboard to start it."}
+        </p>
+        {#if canRestart}
+          <Button class="min-h-11" onclick={restart} disabled={!ready || busy}>
+            {operation === "restart" ? "Restarting…" : "Restart keyboard"}
+          </Button>
+        {/if}
+      {:else}
+        <Button
+          class="min-h-11 whitespace-normal"
+          onclick={install}
+          disabled={!ready || !image || busy}
+        >
+          {operation === "install"
+            ? "Installing firmware…"
+            : "Install firmware"}
+        </Button>
+        <p class="text-sm leading-relaxed text-muted-foreground">
+          Keep the keyboard connected until installation and verification
+          finish.
+        </p>
+      {/if}
+      {#if image && (operation === "install" || progress > 0)}
+        <div class="grid gap-1.5">
+          <div class="flex items-center justify-between gap-2 text-sm">
+            <span
+              >{finished || restarted
+                ? "Upload complete"
+                : error
+                  ? "Upload interrupted"
+                  : progress === image.length
+                    ? "Verifying firmware…"
+                    : "Uploading firmware…"}</span
+            >
+            <span class="font-mono"
+              >{Math.floor((progress / image.length) * 100)}%</span
+            >
+          </div>
+          <progress
+            class="h-2 w-full accent-[var(--workspace-accent)]"
+            value={progress}
+            max={image.length}
+            aria-label="Firmware upload progress"
+          ></progress>
+        </div>
+      {/if}
+      {#if error}
+        <p
+          role="alert"
+          class="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm leading-relaxed wrap-anywhere text-destructive"
+        >
+          {error}
+        </p>
+      {/if}
+    </section>
+  </div>
 </main>

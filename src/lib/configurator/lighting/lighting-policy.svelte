@@ -69,8 +69,8 @@
   })
 </script>
 
-<section class="grid gap-3 rounded-lg border p-4">
-  <h3 class="text-sm font-medium">Lighting behavior</h3>
+<section class="workspace-panel grid gap-3 p-4">
+  <h3 class="text-base font-semibold">Lighting behavior</h3>
   {#if policy}
     <label class="flex items-center gap-2 text-sm">
       <input type="checkbox" bind:checked={capsIndicator} disabled={busy} />
@@ -129,7 +129,7 @@
         disabled={busy || !valid || !edited}
         onclick={() => update(true)}
       >
-        Apply
+        {busy ? "Applying…" : "Apply lighting behavior"}
       </Button>
       <Button
         size="sm"
