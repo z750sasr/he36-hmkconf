@@ -1,10 +1,10 @@
 export const availableFirmware = [
   {
-    name: "HE36 production-performance firmware",
+    name: "HE36 RGB and timer performance firmware",
     description:
-      "Latest build with optimized gamepad processing and reduced diagnostic overhead.",
-    path: "/firmware/he36-production-performance-e3464924.bin",
-    sha256: "e3464924ba72640312c0475308065d0b8e2a6b7a5b10010cbd6f7a63277940d3",
+      "Latest build with faster timestamp conversion and RGB rendering.",
+    path: "/firmware/he36-rgb-timer-performance-801434e6.bin",
+    sha256: "801434e6e71af3f69fffb28649d2434f6ca3120c3ff3c6be5f6839457d386b72",
   },
 ] as const
 
