@@ -22,9 +22,11 @@
         const next = await keyboard.he36UsbStatus?.()
         if (!live || !next) return
         const at = performance.now()
-        throughput = previous && at > previous.at
-          ? (((next.completed - previous.completed) >>> 0) * 1000) / (at - previous.at)
-          : undefined
+        throughput =
+          previous && at > previous.at
+            ? (((next.completed - previous.completed) >>> 0) * 1000) /
+              (at - previous.at)
+            : undefined
         previous = { completed: next.completed, at }
         result = next
         error = ""
@@ -43,17 +45,28 @@
   })
 </script>
 
-<details class="rounded-lg border p-4" ontoggle={(event) => (open = event.currentTarget.open)}>
-  <summary class="cursor-pointer text-sm font-semibold">USB transport diagnostics</summary>
+<details
+  class="rounded-lg border p-4"
+  ontoggle={(event) => (open = event.currentTarget.open)}
+>
+  <summary class="cursor-pointer text-sm font-semibold"
+    >USB transport diagnostics</summary
+  >
   {#if error}
     <p class="mt-2 text-sm text-destructive" role="alert">{error}</p>
   {:else if result}
-    <dl class="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+    <dl
+      class="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums"
+    >
       <dt>Measured successful reports per second</dt>
-      <dd class="text-right">{throughput === undefined ? "?" : format.format(throughput)}</dd>
+      <dd class="text-right">
+        {throughput === undefined ? "?" : format.format(throughput)}
+      </dd>
       {#each result.readings as [label, value] (label)}
         <dt>{label}</dt>
-        <dd class="text-right">{typeof value === "number" ? format.format(value) : value}</dd>
+        <dd class="text-right">
+          {typeof value === "number" ? format.format(value) : value}
+        </dd>
       {/each}
     </dl>
   {:else if open}

@@ -71,6 +71,7 @@ export enum HMK_Command {
   HE36_INPUT_SUPPRESSION = 0x9c,
   HE36_SET_ACTIVE_PROFILE = 0x9d,
   HE36_ADC_TUNING = 0x9e,
+  // eslint-disable-next-line @typescript-eslint/no-duplicate-enum-values -- Recovery uses a separate protocol.
   HE36_UPDATE_BEGIN = 0xa0,
   HE36_UPDATE_WRITE = 0xa1,
   HE36_UPDATE_FINISH = 0xa2,
